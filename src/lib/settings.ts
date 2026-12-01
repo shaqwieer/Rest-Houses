@@ -72,6 +72,7 @@ const FALLBACK = {
   // credentials exist for any provider, and a fresh database must not advertise
   // a checkout it cannot complete. See src/lib/payments/config.ts.
   depositPaymentsEnabled: false,
+  bookingMoneyHolder: "OWNER",
   telrEnabled: false,
   tabbyEnabled: false,
   tamaraEnabled: false,

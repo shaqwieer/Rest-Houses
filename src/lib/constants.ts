@@ -813,6 +813,15 @@ export const AUDIT_ACTIONS = [
   // the date and label travel in `metadata`.
   "PUBLIC_HOLIDAY_ADDED",
   "PUBLIC_HOLIDAY_REMOVED",
+  // The finance page (/admin/payments). Every change to the books leaves a
+  // line: an entry's before and after on an edit, and the whole row on a
+  // delete so it can be put back by hand.
+  "FINANCE_ENTRY_CREATED",
+  "FINANCE_ENTRY_UPDATED",
+  "FINANCE_ENTRY_DELETED",
+  "BOOKING_MONEY_HOLDER_CHANGED",
+  "BOOKING_COMMISSION_EDITED",
+  "FINANCE_DEFAULT_HOLDER_CHANGED",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

@@ -288,41 +288,85 @@ function zip(entries: Entry[]): Buffer {
 
 /* -------------------------------------------------------------------------- */
 
-const CONTENT_TYPES = `${DECL}
+/*
+ * The package parts that list the worksheets. Built per workbook because a
+ * workbook can hold several sheets, and every sheet needs its own entry in the
+ * content types, the workbook relationships and the workbook itself — a sheet
+ * missing from any one of the three is a file Excel refuses to open.
+ */
+function contentTypes(sheetCount: number): string {
+  const sheets = Array.from(
+    { length: sheetCount },
+    (_, i) =>
+      `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+  ).join("\n");
+  return `${DECL}
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
 <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
 <Default Extension="xml" ContentType="application/xml"/>
 <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+${sheets}
 <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
 </Types>`;
+}
 
 const ROOT_RELS = `${DECL}
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
 <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
 </Relationships>`;
 
-const WORKBOOK_RELS = `${DECL}
+/** Sheets are rId1..rIdN; styles take the id after them. */
+function workbookRels(sheetCount: number): string {
+  const sheets = Array.from(
+    { length: sheetCount },
+    (_, i) =>
+      `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+  ).join("\n");
+  return `${DECL}
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
-<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+${sheets}
+<Relationship Id="rId${sheetCount + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
 </Relationships>`;
+}
 
 /** The workbook, as the bytes of an .xlsx file. */
 export function buildXlsx(sheet: Sheet): Buffer {
+  return buildXlsxBook([sheet]);
+}
+
+/**
+ * A workbook of several sheets. Sheet names must differ: Excel compares them
+ * case-insensitively and refuses a file with two the same, so a clash gets a
+ * number appended rather than producing a broken file.
+ */
+export function buildXlsxBook(sheets: Sheet[]): Buffer {
+  if (sheets.length === 0) throw new Error("buildXlsxBook: a workbook needs at least one sheet");
+
+  const used = new Set<string>();
+  const names = sheets.map((sheet) => {
+    const base = sheetName(sheet.name);
+    let name = base;
+    for (let n = 2; used.has(name.toLowerCase()); n++) name = sheetName(`${base.slice(0, 27)} ${n}`);
+    used.add(name.toLowerCase());
+    return name;
+  });
+
   const workbook = `${DECL}
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<sheets><sheet name="${xml(sheetName(sheet.name))}" sheetId="1" r:id="rId1"/></sheets>
+<sheets>${names.map((name, i) => `<sheet name="${xml(name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>
 </workbook>`;
 
   // `[Content_Types].xml` first: it is the part that tells a reader what every
   // other part is, and readers expect to meet it before them.
   return zip([
-    { name: "[Content_Types].xml", data: Buffer.from(CONTENT_TYPES, "utf8") },
+    { name: "[Content_Types].xml", data: Buffer.from(contentTypes(sheets.length), "utf8") },
     { name: "_rels/.rels", data: Buffer.from(ROOT_RELS, "utf8") },
     { name: "xl/workbook.xml", data: Buffer.from(workbook, "utf8") },
-    { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(WORKBOOK_RELS, "utf8") },
+    { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(workbookRels(sheets.length), "utf8") },
     { name: "xl/styles.xml", data: Buffer.from(STYLES, "utf8") },
-    { name: "xl/worksheets/sheet1.xml", data: Buffer.from(sheetXml(sheet), "utf8") },
+    ...sheets.map((sheet, i) => ({
+      name: `xl/worksheets/sheet${i + 1}.xml`,
+      data: Buffer.from(sheetXml(sheet), "utf8"),
+    })),
   ]);
 }

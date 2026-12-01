@@ -65,6 +65,7 @@ const settings = {
   checkInTime: "٤ عصرًا",
   checkOutTime: "١٢ ظهرًا",
   depositPaymentsEnabled: false,
+  bookingMoneyHolder: "OWNER",
   seoTitle: "",
   seoDescription: "",
   ogImageUrl: null,

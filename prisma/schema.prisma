@@ -178,6 +178,10 @@ model OwnerProfile {
 
   listings Listing[]
 
+  // Payouts to this owner and commission collected from them, recorded on the
+  // finance page. See FinanceEntry.
+  financeEntries FinanceEntry[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -392,6 +396,23 @@ model SiteSettings {
   // bank transfer is unaffected and keeps working exactly as it does today,
   // which is what makes this switch safe to leave off indefinitely.
   depositPaymentsEnabled Boolean @default(false)
+
+  // ---------------------------------------------------------------------
+  // Who receives the guest's money on a NEW booking made on the site —
+  // MONEY_HOLDERS in src/lib/finance/model.ts:
+  //
+  //   "OWNER" — the owner collects the deposit, balance and security deposit
+  //             and remits the platform's commission (step 6). This is how
+  //             every booking so far has worked.
+  //   "RIHLA" — the platform collects everything, keeps its commission and
+  //             pays the owner the rest. What the operator plans for launch.
+  //
+  // Snapshotted onto `BookingRequest.moneyHolder` when a request is created,
+  // like the commission rate, so switching this never relabels who held the
+  // money on bookings already taken. Written only by `saveMoneyHolderDefault`
+  // in src/app/actions/finance.ts — `saveSettings` must not carry it, or saving
+  // an unrelated setting would reset it.
+  bookingMoneyHolder String @default("OWNER")
 
   // ---------------------------------------------------------------------
   // Per-provider switches.
@@ -1387,8 +1408,25 @@ model BookingRequest {
   // needed and no existing booking changes meaning.
   paymentMode String @default("MANUAL")
 
-  payments     Payment[]
-  paymentLinks PaymentLink[]
+  // ---------------------------------------------------------------------
+  // Who holds this booking's money: "OWNER" or "RIHLA" (MONEY_HOLDERS in
+  // src/lib/finance/model.ts). Snapshotted from
+  // SiteSettings.bookingMoneyHolder at request time; the operator can change
+  // it per booking on the finance page.
+  //
+  // It decides which side of the books the booking lands on. With the owner
+  // holding the money, the platform is owed its commission. With Rihla
+  // holding it, the platform owes the owner the booking value less the
+  // commission, and holds the guest's security deposit until it is returned.
+  // See `bookingPosition` in src/lib/finance/ledger.ts.
+  //
+  // Defaults to "OWNER" because that is what every booking before this column
+  // was: owners collected everything themselves.
+  moneyHolder String @default("OWNER")
+
+  payments       Payment[]
+  paymentLinks   PaymentLink[]
+  financeEntries FinanceEntry[]
 
   reviewInvite ReviewInvite?
   review       Review?
@@ -1419,6 +1457,108 @@ model BookingRequest {
 // The months before that stay computed live, so a confirmation or cancellation
 // still reaches them.
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// FinanceEntry — one money movement the operator records by hand.
+//
+// The finance page (/admin/payments) is built from two sources:
+//
+//   1. The booking system, read LIVE: booking values, commissions, money the
+//      platform collected or returned, commission the owners remitted. These
+//      are never copied into this table. A copy goes stale the moment a booking
+//      is edited, cancelled or walked back a step, and then the same dirhams
+//      are counted twice. See src/lib/finance/ledger.ts.
+//   2. This table: everything the booking system cannot know. Capital put in,
+//      expenses (server, ads, media buyer, support…), income from outside the
+//      booking flow, personal withdrawals, payouts to owners, refunds to
+//      guests, tax, transfers between accounts, and corrections.
+//
+// What each `type` does to the books (cash, profit, owner balances) is one
+// table, ENTRY_EFFECTS in src/lib/finance/model.ts, so the page's figures
+// cannot disagree with each other about it.
+//
+// ─── Money is in fils ───────────────────────────────────────────────────────
+// `amountFils` is 1/100 of a dirham. Every booking amount in this schema is a
+// whole dirham, and that is right for a nightly price. It is not right for a
+// ledger: a server bill of 47.25 AED or a 2.9% card fee has fils, and rounding
+// each one to a dirham makes the books drift from the bank statement. Booking
+// amounts are multiplied by 100 where the two meet, and nowhere else.
+//
+// `amountFils` is always positive. `direction` says which way it moved:
+// "IN", "OUT", or "MOVE" for a transfer from `account` to `toAccount`. It is
+// derived from `type` on write, except for an adjustment, where the operator
+// chooses it.
+// ---------------------------------------------------------------------------
+model FinanceEntry {
+  id String @id @default(cuid())
+
+  // The day the money moved, "YYYY-MM-DD" — a calendar fact, same rule as
+  // `BookingRequest.checkIn`.
+  date String
+
+  // ENTRY_TYPES in src/lib/finance/model.ts.
+  type      String
+  // EXPENSE_CATEGORIES for an expense; "" for every other type.
+  category  String @default("")
+  direction String
+
+  amountFils Int
+
+  // ACCOUNTS in src/lib/finance/model.ts. `toAccount` only for a transfer.
+  account   String
+  toAccount String?
+
+  description String @default("")
+  // The bank or invoice reference, if any.
+  reference   String @default("")
+
+  // A payout, a refund or a correction usually belongs to one booking. Kept as
+  // a link rather than a copied reference so the booking's own figures can net
+  // it off. SetNull, not Cascade: deleting a booking must not delete the record
+  // that money was actually paid.
+  bookingId String?
+  booking   BookingRequest? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  // Which owner a payout went to, or a commission collection came from.
+  ownerId String?
+  owner   OwnerProfile? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  attachment FinanceAttachment?
+
+  // Who typed it. The audit log holds the full history of edits.
+  createdByEmail String @default("")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([date])
+  @@index([type, date])
+  @@index([bookingId])
+  @@index([ownerId])
+}
+
+// ---------------------------------------------------------------------------
+// The invoice or receipt behind a FinanceEntry — a PDF or a photo.
+//
+// Not a StoredImage. Those are served publicly by /api/images/<id> to anyone
+// with the id, which is right for a listing photo and wrong for a bank
+// receipt. These bytes are only ever served by the admin-only route
+// /admin/payments/receipt/<id>. Kept in the database for the same reason
+// StoredImage is: one pg_dump holds the books and their evidence together.
+// ---------------------------------------------------------------------------
+model FinanceAttachment {
+  id String @id @default(cuid())
+
+  entryId String       @unique
+  entry   FinanceEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  fileName String
+  mimeType String
+  size     Int
+  data     Bytes
+
+  createdAt DateTime @default(now())
+}
+
 model MonthlyFigure {
   month    String   @id // "YYYY-MM" — the month the stays start in
   bookings Int
