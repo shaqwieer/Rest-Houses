@@ -87,36 +87,56 @@ export type ResolvedContact = {
  *
  * Precedence, and the reasoning for it:
  *
- *  1. **The owner's number, through the relation.** For an owned listing this is
- *     the only answer. It is read live rather than copied onto the listing, so
- *     an owner who changes their number in their profile changes every one of
- *     their listings at once — no per-listing edit, no stale duplicates, and no
- *     chance of two of their listings disagreeing.
+ *  1. **The listing's own `ownerWhatsapp`, when an admin has typed one.** This
+ *     is a deliberate per-listing booking number, and it wins even over a
+ *     registered owner. The operator asked for exactly this: keep a rest house
+ *     linked to its owner (so it stays in that owner's dashboard) while its
+ *     booking requests go to another number, such as the platform's own.
+ *     Before this, the only way to reroute one was to unlink the owner, which
+ *     took the rest house out of the owner's dashboard. Only the admin editor
+ *     writes this column (see `listingColumns` in src/app/actions/listings.ts),
+ *     so an owner cannot use it to reroute somebody else.
  *
- *  2. The listing's own `ownerWhatsapp`, for platform-owned listings that
- *     predate the owner workflow.
+ *  2. **The owner's number, through the relation**, when the field is empty.
+ *     That is the normal case for an owned listing. It is read live rather
+ *     than copied onto the listing, so an owner who changes their number in
+ *     their profile changes every one of their listings at once.
  *
  *  3. The site-wide number — and **only** for a listing with no owner. An owned
  *     listing must never fall back to the platform's number: that would route a
  *     guest asking about someone's rest house to the platform operator, which is
  *     exactly the dependency requirement 4 exists to remove. An owned listing
  *     whose owner somehow has no usable number resolves to "" and its WhatsApp
- *     buttons are hidden rather than pointed somewhere wrong.
+ *     buttons are hidden rather than pointed somewhere wrong. (An admin who
+ *     wants such a listing to reach the platform says so with step 1.)
  */
 export function resolveListingWhatsapp(
   listing: ListingContact,
   siteWhatsapp: string | null | undefined,
   fallbackOwnerLabel = "المالك",
 ): ResolvedContact {
+  const own = normalizeWhatsapp(listing.ownerWhatsapp);
+
   if (listing.owner) {
+    const ownerLabel = listing.owner.businessName || listing.owner.fullName;
+    if (own) {
+      return {
+        digits: own,
+        display: formatWhatsappDisplay(listing.ownerWhatsapp),
+        // The rest house still belongs to its owner, so the guest still sees
+        // the owner's name — unless the admin typed a contact name of their
+        // own. «المالك» is that field's default, not a choice, so it does not
+        // count as one.
+        name: customOwnerName(listing.ownerName) || ownerLabel,
+      };
+    }
     return {
       digits: normalizeWhatsapp(listing.owner.whatsapp),
       display: formatWhatsappDisplay(listing.owner.whatsapp),
-      name: listing.owner.businessName || listing.owner.fullName,
+      name: ownerLabel,
     };
   }
 
-  const own = normalizeWhatsapp(listing.ownerWhatsapp);
   if (own) {
     return {
       digits: own,
@@ -130,6 +150,12 @@ export function resolveListingWhatsapp(
     display: formatWhatsappDisplay(siteWhatsapp),
     name: listing.ownerName || fallbackOwnerLabel,
   };
+}
+
+/** The contact name an admin actually typed, or "" for blank or the «المالك» default. */
+function customOwnerName(name: string | null | undefined): string {
+  const trimmed = (name ?? "").trim();
+  return trimmed === "المالك" ? "" : trimmed;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -131,7 +131,8 @@ export type ListingDraft = {
   images: { id: string; url: string; alt: string }[];
 };
 
-export type OwnerOption = { id: string; name: string };
+/** `whatsapp` is display-formatted, for the booking-number placeholder. */
+export type OwnerOption = { id: string; name: string; whatsapp: string };
 
 export function ListingEditor({
   draft,
@@ -141,6 +142,7 @@ export function ListingEditor({
   platformPolicy,
   owners = [],
   ownerWhatsapp,
+  bookingNumberSetByAdmin = false,
 }: {
   draft: ListingDraft;
   scope?: "admin" | "owner";
@@ -165,14 +167,24 @@ export function ListingEditor({
   platformPolicy: { checkInTime: string; checkOutTime: string; freeCancelHours: number };
   /** Admin only: the owners a listing can be assigned to. */
   owners?: OwnerOption[];
-  /** Owner only: the number their listings will use, shown read-only. */
+  /** Owner only: the number this listing's booking requests go to, shown read-only. */
   ownerWhatsapp?: string;
+  /**
+   * Owner only: the number above is one the admin set for this rest house,
+   * not the owner's profile number — so editing the profile will not change
+   * it, and the read-only row must not suggest it will.
+   */
+  bookingNumberSetByAdmin?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const { t, locale } = useLocale();
   const [pending, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
+  // Which owner the dropdown points at, so the booking-number field can show
+  // that owner's number as its placeholder: an empty field means "theirs".
+  const [ownerChoice, setOwnerChoice] = useState(draft.ownerId ?? "");
+  const chosenOwner = owners.find((o) => o.id === ownerChoice);
   /** The photo whose delete button was tapped once and is awaiting a confirm. */
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1052,19 +1064,30 @@ export function ListingEditor({
               <span className="block text-[14px] font-bold text-ink" dir="ltr">
                 {ownerWhatsapp || "—"}
               </span>
+              {bookingNumberSetByAdmin && (
+                <span className="mt-0.5 block text-[11.5px] text-muted">
+                  {t.owner.bookingNumberSetByAdmin}
+                </span>
+              )}
             </span>
-            <Link
-              href="/owner/profile"
-              className="shrink-0 text-[12.5px] font-bold text-bronze no-underline hover:no-underline"
-            >
-              {t.common.edit}
-            </Link>
+            {!bookingNumberSetByAdmin && (
+              <Link
+                href="/owner/profile"
+                className="shrink-0 text-[12.5px] font-bold text-bronze no-underline hover:no-underline"
+              >
+                {t.common.edit}
+              </Link>
+            )}
           </div>
         ) : (
           <>
             {owners.length > 0 && (
               <Field label={t.admin.assignOwner} hint={t.admin.assignOwnerHint}>
-                <Select name="ownerId" defaultValue={draft.ownerId ?? ""}>
+                <Select
+                  name="ownerId"
+                  value={ownerChoice}
+                  onChange={(e) => setOwnerChoice(e.target.value)}
+                >
                   <option value="">{t.admin.platformOwned}</option>
                   {owners.map((o) => (
                     <option key={o.id} value={o.id}>
@@ -1082,7 +1105,7 @@ export function ListingEditor({
 
               <Field
                 label={t.admin.ownerWhatsappLabel}
-                hint={t.admin.ownerWhatsappHint}
+                hint={chosenOwner ? t.admin.bookingWhatsappHintOwned : t.admin.ownerWhatsappHint}
                 error={errors.ownerWhatsapp}
               >
                 <TextInput
@@ -1090,7 +1113,7 @@ export function ListingEditor({
                   defaultValue={draft.ownerWhatsapp}
                   dir="ltr"
                   inputMode="tel"
-                  placeholder="+971 50 123 4567"
+                  placeholder={chosenOwner?.whatsapp || "+971 50 123 4567"}
                 />
               </Field>
             </div>

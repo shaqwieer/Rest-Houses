@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { normalizePhone } from "./phone";
+import { formatPhoneDisplay, normalizePhone } from "./phone";
 import { isOwnerActive } from "./owners";
 import { bookingFilterWhere } from "./booking-view";
 import { monthRange, todayISO, type ISODate, type MonthRange } from "./dates";
@@ -142,14 +142,19 @@ export async function listOwners(opts: {
 }
 
 /** Owners eligible to be assigned a listing, for the admin editor's dropdown. */
-export async function listOwnerOptions(): Promise<{ id: string; name: string }[]> {
+export async function listOwnerOptions(): Promise<
+  { id: string; name: string; whatsapp: string }[]
+> {
   const rows = await prisma.ownerProfile.findMany({
     orderBy: { fullName: "asc" },
-    select: { id: true, fullName: true, businessName: true, status: true },
+    select: { id: true, fullName: true, businessName: true, status: true, whatsapp: true },
     take: 500,
   });
   return rows.map((o) => ({
     id: o.id,
+    // Shown as the placeholder of the listing's booking-number field, so an
+    // empty field visibly means "this owner's number".
+    whatsapp: formatPhoneDisplay(o.whatsapp),
     // The status is appended to the label so an admin assigning a listing can
     // see they are about to attach it to a suspended owner — which would hide
     // it from the public the moment it saves.

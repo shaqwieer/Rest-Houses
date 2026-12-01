@@ -4,7 +4,7 @@ import { getOwnerListingById } from "@/lib/listings";
 import { getSettings } from "@/lib/settings";
 import { parseListingPaymentModes, platformPaymentModes } from "@/lib/payments";
 import { getActiveOwnerSession } from "@/lib/auth";
-import { formatWhatsappDisplay } from "@/lib/whatsapp";
+import { formatWhatsappDisplay, normalizeWhatsapp } from "@/lib/whatsapp";
 import { platformPolicyFor } from "@/lib/policies";
 import { toWeekendMode } from "@/lib/dates";
 import { getI18n } from "@/lib/i18n/server";
@@ -42,7 +42,13 @@ export default async function EditOwnerListingPage({
       platformDepositPercent={settings.depositPercent}
       platformPaymentModes={platformPaymentModes(settings)}
       platformPolicy={platformPolicyFor(settings, locale)}
-      ownerWhatsapp={formatWhatsappDisplay(owner.whatsapp)}
+      // The number this rest house's booking requests actually go to: an
+      // admin-set booking number outranks the owner's own (resolveListingWhatsapp),
+      // and an owner shown their profile number here would be told something false.
+      ownerWhatsapp={formatWhatsappDisplay(
+        normalizeWhatsapp(listing.ownerWhatsapp) ? listing.ownerWhatsapp : owner.whatsapp,
+      )}
+      bookingNumberSetByAdmin={Boolean(normalizeWhatsapp(listing.ownerWhatsapp))}
       draft={{
         id: listing.id,
         name: listing.name,

@@ -183,16 +183,48 @@ describe("resolveListingWhatsapp", () => {
     expect(resolved.name).toBe("Salem Rest Houses");
   });
 
-  it("prefers the owner relation over a stale per-listing copy", () => {
-    // The listing carries an old number; the owner has since changed theirs.
+  /**
+   * The operator's request: keep a rest house in its owner's dashboard but send
+   * its booking requests somewhere else. A number typed on the listing wins
+   * over the owner's; an empty field falls back to the owner's.
+   */
+  it("routes to the listing's booking number when an admin set one", () => {
     const resolved = resolveListingWhatsapp(
       {
         ownerWhatsapp: "971509999999",
+        ownerName: "المالك",
+        owner: { whatsapp: "971501110001", fullName: "Salem", businessName: "Salem Rest Houses" },
+      },
+      SITE,
+    );
+    expect(resolved.digits).toBe("971509999999");
+    // Still the owner's rest house: the «المالك» default is not a name choice.
+    expect(resolved.name).toBe("Salem Rest Houses");
+  });
+
+  it("uses a contact name the admin typed beside the booking number", () => {
+    const resolved = resolveListingWhatsapp(
+      {
+        ownerWhatsapp: "971509999999",
+        ownerName: "Rihla bookings",
         owner: { whatsapp: "971501110001", fullName: "Salem", businessName: "" },
       },
       SITE,
     );
-    expect(resolved.digits).toBe("971501110001");
+    expect(resolved.name).toBe("Rihla bookings");
+  });
+
+  it("falls back to the owner's number when the booking number is empty or unusable", () => {
+    for (const ownerWhatsapp of [null, "", "   ", "abc"]) {
+      const resolved = resolveListingWhatsapp(
+        {
+          ownerWhatsapp,
+          owner: { whatsapp: "971501110001", fullName: "Salem", businessName: "" },
+        },
+        SITE,
+      );
+      expect(resolved.digits).toBe("971501110001");
+    }
   });
 
   it("gives two owners' listings two different numbers", () => {

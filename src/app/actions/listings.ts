@@ -21,6 +21,7 @@ import { DEFAULT_WEEKEND_MODE, WEEKEND_MODES } from "@/lib/dates";
 import { deleteStoredAsset, getStorage, UploadError } from "@/lib/storage";
 import { getI18n } from "@/lib/i18n/server";
 import { normalizeDigits } from "@/lib/format";
+import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { stayHourWrite } from "@/lib/clock";
 import { CANCEL_POLICIES } from "@/lib/policies";
 import { stayHourField } from "@/lib/validation";
@@ -240,7 +241,17 @@ function listingSchema(t: Dictionary) {
         .nullable(),
     ),
     ownerName: z.string().trim().max(120).default(""),
-    ownerWhatsapp: z.string().trim().max(40).default(""),
+    // The per-listing booking number. Blank means "use the registered owner's
+    // number" (see resolveListingWhatsapp); anything typed has to be a number a
+    // WhatsApp link can open, because for an owned listing it now outranks the
+    // owner's own. Stored normalised, the same shape as OwnerProfile.whatsapp.
+    ownerWhatsapp: z
+      .string()
+      .trim()
+      .max(40)
+      .default("")
+      .refine((v) => v === "" || isValidPhone(v), t.validation.whatsappInvalid)
+      .transform((v) => (v === "" ? "" : normalizePhone(v))),
     verified: z.coerce.boolean().default(false),
     featured: z.coerce.boolean().default(false),
     published: z.coerce.boolean().default(true),
@@ -652,8 +663,11 @@ function listingColumns(
   // owner marking their own listing "verified" would defeat the point of the
   // badge, and self-featuring would let owners promote themselves onto the home
   // page. Only the admin path may set them — and only the admin path may write
-  // the legacy per-listing contact fields, which for an owned listing are not
-  // the source of truth anyway (see resolveListingWhatsapp).
+  // the per-listing contact fields. For an owned listing `ownerWhatsapp` is an
+  // override that outranks the owner's own number (see resolveListingWhatsapp).
+  // The operator sets it to route a rest house's requests somewhere else, such
+  // as the platform's own number, so an owner saving their listing must not be
+  // able to quietly undo that. It stays admin-only for that reason.
   if (!opts.allowEditorialFlags) return common;
 
   return {
