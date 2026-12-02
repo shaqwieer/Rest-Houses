@@ -177,7 +177,9 @@ export function BookingWorkflow({
   const [open, setOpen] = useState(booking.status === "NEW");
   const panelId = useId();
 
-  function submit(input: StageSubmission) {
+  function submit(step: StageSubmission) {
+    // Every step says who this card was drawn for; see `StageSubmission`.
+    const input = { ...step, moneyHolder: toMoneyHolder(booking.moneyHolder) };
     startTransition(async () => {
       const result = isOwner
         ? await advanceOwnerRequestStage(booking.id, input)
@@ -447,10 +449,22 @@ function StepPanel({
   const held = booking.securityCollected ?? booking.securityDeposit;
   const returning = Math.max(0, held - (Number(damage) || 0));
   const isOwner = scope === "owner";
+  const rihlaHolds = toMoneyHolder(booking.moneyHolder) === "RIHLA";
 
   const body = (text: string) => (
     <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted">{text}</p>
   );
+
+  // Rihla's own money: only an operator can say it arrived, and the server
+  // refuses the owner. So the owner reads who does it instead of a form.
+  if (isOwner && rihlaHolds && (step === "DEPOSIT" || step === "BALANCE")) {
+    return (
+      <p className="m-0 mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed font-semibold text-bronze">
+        <Icon name="schedule" size={14} className="mt-0.5 shrink-0" />
+        {step === "DEPOSIT" ? t.workflow.depositByRihla : t.workflow.balanceByRihla}
+      </p>
+    );
+  }
 
   if (step === "DEPOSIT") {
     return (
@@ -595,12 +609,10 @@ function StepPanel({
     // to transfer, so no bank details and no reference, only a way on. `sent`
     // beside it means the owner declared a transfer before the booking was
     // switched, and only an operator can say whether that money arrived.
-    const holder = toMoneyHolder(booking.moneyHolder);
-    const rihlaHolds = holder === "RIHLA";
     const continueWithout = (
       <StepButton
         pending={pending}
-        onClick={() => onSubmit({ step, moneyHolder: holder })}
+        onClick={() => onSubmit({ step })}
         label={sent ? t.workflow.commissionNotArrivedAction : t.workflow.commissionKeptAction}
         icon="check"
       />
@@ -680,7 +692,7 @@ function StepPanel({
             />
             <StepButton
               pending={pending}
-              onClick={() => onSubmit({ step, commissionReference: reference, moneyHolder: holder })}
+              onClick={() => onSubmit({ step, commissionReference: reference })}
               label={t.workflow.commissionAction}
               icon="send"
             />

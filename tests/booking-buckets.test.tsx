@@ -368,11 +368,11 @@ const workflowBooking = (over: Partial<WorkflowBooking> = {}): WorkflowBooking =
   ...over,
 });
 
-const render = (over: Partial<WorkflowBooking> = {}) =>
+const render = (over: Partial<WorkflowBooking> = {}, scope: "admin" | "owner" = "admin") =>
   renderToStaticMarkup(
     <BookingWorkflow
       booking={workflowBooking(over)}
-      scope="admin"
+      scope={scope}
       reviewInviteDays={15}
       siteName="رحلة"
     />,
@@ -408,6 +408,20 @@ describe("the stepper folds", () => {
     expect(nextActionTitle("CONFIRMED", "COMMISSION", ar, "RIHLA")).toBe(
       ar.workflow.commissionKeptTitle,
     );
+  });
+
+  it("shows an owner no form for money Rihla collects", () => {
+    const deposit = { status: "NEW", stage: "DEPOSIT", moneyHolder: "RIHLA" };
+    const balance = { stage: "BALANCE", moneyHolder: "RIHLA" };
+
+    expect(render(deposit, "owner")).toContain(ar.workflow.depositByRihla);
+    expect(render(deposit, "owner")).not.toContain(ar.workflow.depositAmount);
+    expect(render(balance, "owner")).toContain(ar.workflow.balanceByRihla);
+    expect(render(balance, "owner")).not.toContain(ar.workflow.balanceAction);
+
+    expect(render(deposit)).toContain(ar.workflow.depositAction);
+    expect(render(balance)).toContain(ar.workflow.balanceAction);
+    expect(render({ stage: "BALANCE" }, "owner")).toContain(ar.workflow.balanceAction);
   });
 
   it("asks for no commission transfer when Rihla holds the money", () => {

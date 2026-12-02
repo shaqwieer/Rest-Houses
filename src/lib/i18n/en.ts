@@ -1433,6 +1433,7 @@ export const en: Dictionary = {
     required: "This field is required",
     checkFields: "Please check the required fields",
 
+    rihlaCollects: "Rihla collects this booking's money, so only the operator can confirm it arrived",
     stageNotCurrent: "That is no longer the current step — refresh the page",
     bookingNotConfirmed: "The booking has to be confirmed before the later steps",
     amountInvalid: "That amount isn't valid",
@@ -1648,12 +1649,14 @@ export const en: Dictionary = {
     depositAmount: "Deposit received",
     securityAmount: "Security deposit received",
     depositAction: "Confirm booking & block the dates",
+    depositByRihla: "Rihla collects this booking's money. The operator confirms the deposit arrived and blocks the dates.",
 
     balanceTitle: "Balance received",
     balanceBody: (date: string) =>
       `Waiting for check-in day (${date}) and the rest of the booking value.`,
     balanceAmount: "Amount received",
     balanceAction: "Confirm the balance arrived",
+    balanceByRihla: "Rihla collects the balance. The operator confirms it arrived.",
     outstanding: "Still owed",
 
     checkoutTitle: "Guest checked out",

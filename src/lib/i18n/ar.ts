@@ -1599,6 +1599,7 @@ export const ar = {
     /* --- the booking workflow ------------------------------------------- */
     // Shown when the step somebody pressed is no longer the current one —
     // almost always a second tab left open on an older version of the card.
+    rihlaCollects: "رحلة تستلم أموال هذا الحجز، وتأكيد وصولها للإدارة فقط",
     stageNotCurrent: "هذه الخطوة لم تعد الخطوة الحالية — حدّث الصفحة",
     bookingNotConfirmed: "لا يمكن متابعة الخطوات قبل تأكيد الحجز",
     amountInvalid: "المبلغ المدخل غير صالح",
@@ -1834,12 +1835,14 @@ export const ar = {
     depositAmount: "العربون المستلم",
     securityAmount: "التأمين المستلم",
     depositAction: "تأكيد الحجز وحجز الأيام",
+    depositByRihla: "رحلة تستلم أموال هذا الحجز. تؤكّد الإدارة وصول العربون وتحجز الأيام في التقويم.",
 
     balanceTitle: "استلام باقي مبلغ الحجز",
     balanceBody: (date: string) =>
       `بانتظار يوم الدخول (${date}) وتحويل باقي قيمة الحجز كاملة.`,
     balanceAmount: "المبلغ المستلم",
     balanceAction: "تأكيد استلام المبلغ",
+    balanceByRihla: "رحلة تستلم باقي المبلغ. تؤكّد الإدارة وصوله.",
     outstanding: "المتبقي على الضيف",
 
     checkoutTitle: "خروج الضيف",

@@ -364,9 +364,12 @@ describe("steps 2 to 7", () => {
       signInAs(who === "owner" ? user.id : admin.id);
       const advance = who === "owner" ? advanceOwnerRequestStage : advanceRequestStage;
 
-      // A card drawn before the switch, still asking for a transfer.
-      const stale = await advance(booking.id, { step: "COMMISSION", moneyHolder: "OWNER" });
-      expect(stale.ok).toBe(false);
+      // A card drawn before the switch, still asking for a transfer — and one
+      // from before the cards said who they were drawn for.
+      for (const moneyHolder of ["OWNER", undefined]) {
+        const stale = await advance(booking.id, { step: "COMMISSION", moneyHolder });
+        expect(stale.ok).toBe(false);
+      }
 
       const result = await advance(booking.id, {
         step: "COMMISSION",
@@ -402,10 +405,11 @@ describe("steps 2 to 7", () => {
     const arrived = await declared();
 
     signInAs(user.id);
-    expect((await advanceOwnerRequestStage(never.id, { step: "COMMISSION" })).ok).toBe(false);
+    const onRihla = { step: "COMMISSION", moneyHolder: "RIHLA" };
+    expect((await advanceOwnerRequestStage(never.id, onRihla)).ok).toBe(false);
 
     signInAs(admin.id);
-    expect((await advanceRequestStage(never.id, { step: "COMMISSION" })).ok).toBe(true);
+    expect((await advanceRequestStage(never.id, onRihla)).ok).toBe(true);
     const cleared = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: never.id } });
     expect(cleared.stage).toBe("REVIEW");
     expect(cleared.commissionSentAt).toBeNull();
@@ -417,6 +421,72 @@ describe("steps 2 to 7", () => {
     expect((await confirmCommissionTransfer(arrived.id)).ok).toBe(true);
     const kept = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: arrived.id } });
     expect(kept.commissionConfirmedAt).not.toBeNull();
+  });
+
+  /**
+   * Steps 1 and 2 on a Rihla-held booking are cash in the platform's account,
+   * so the owner may not claim them — through the stepper, or through the plain
+   * status change that also completes step 1.
+   */
+  it.each(["DEPOSIT", "BALANCE"] as const)(
+    "leaves step %s of a Rihla-held booking to the operator",
+    async (step) => {
+      const { advanceOwnerRequestStage, advanceRequestStage, setOwnerRequestStatus } =
+        await import("@/app/actions/requests");
+      const admin = await createAdmin();
+      const { user, owner } = await createOwner({ email: "rihla12@stages.ae" });
+      const listing = await createListing({ ownerId: owner.id });
+      const booking = await createBooking(listing.id, {
+        moneyHolder: "RIHLA",
+        stage: step,
+        ...(step === "BALANCE" ? { status: "CONFIRMED", depositCollected: 900 } : {}),
+      });
+      const input = { step, depositCollected: 900, balanceCollected: 2100 };
+      const untouched = async () => {
+        const row = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: booking.id } });
+        expect(row.stage).toBe(step);
+        expect(row.status).toBe(step === "DEPOSIT" ? "NEW" : "CONFIRMED");
+        expect(row.depositCollected).toBe(step === "DEPOSIT" ? null : 900);
+        expect(row.balanceCollected).toBeNull();
+        expect(await prisma.availability.count({ where: { listingId: listing.id } })).toBe(0);
+        expect(await prisma.payment.count({ where: { bookingId: booking.id } })).toBe(0);
+      };
+
+      signInAs(user.id);
+      for (const moneyHolder of ["RIHLA", "OWNER", undefined]) {
+        expect((await advanceOwnerRequestStage(booking.id, { ...input, moneyHolder })).ok).toBe(false);
+      }
+      if (step === "DEPOSIT") {
+        expect((await setOwnerRequestStatus(booking.id, "CONFIRMED")).ok).toBe(false);
+      }
+      await untouched();
+
+      // The operator's own old tab is refused too.
+      signInAs(admin.id);
+      for (const moneyHolder of ["OWNER", undefined]) {
+        expect((await advanceRequestStage(booking.id, { ...input, moneyHolder })).ok).toBe(false);
+      }
+      await untouched();
+
+      expect((await advanceRequestStage(booking.id, { ...input, moneyHolder: "RIHLA" })).ok).toBe(true);
+      expect((await stageOf(booking.id)).stage).toBe(step === "DEPOSIT" ? "BALANCE" : "CHECKOUT");
+    },
+  );
+
+  it("keeps steps 1 and 2 with the owner when the owner holds the money", async () => {
+    const { advanceOwnerRequestStage } = await import("@/app/actions/requests");
+    const { user, owner } = await createOwner({ email: "owner12@stages.ae" });
+    const listing = await createListing({ ownerId: owner.id });
+    const booking = await createBooking(listing.id);
+    signInAs(user.id);
+
+    // Drawn while Rihla held it, switched back since: stale this way round too.
+    const stale = await advanceOwnerRequestStage(booking.id, { step: "DEPOSIT", moneyHolder: "RIHLA" });
+    expect(stale.ok).toBe(false);
+
+    expect((await advanceOwnerRequestStage(booking.id, { step: "DEPOSIT", moneyHolder: "OWNER" })).ok).toBe(true);
+    expect((await advanceOwnerRequestStage(booking.id, { step: "BALANCE", moneyHolder: "OWNER" })).ok).toBe(true);
+    expect((await stageOf(booking.id)).stage).toBe("CHECKOUT");
   });
 
   it("refuses to confirm a commission the owner never sent", async () => {

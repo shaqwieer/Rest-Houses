@@ -120,14 +120,19 @@ export async function setOwnerRequestStatus(
    * Checked here rather than only in the card: a server action is reachable by
    * anyone who knows its id, so a disabled button is a courtesy, not a rule.
    */
+  const booking = await prisma.bookingRequest.findFirst({
+    where,
+    select: { status: true, checkIn: true, moneyHolder: true },
+  });
   if (status !== "CONFIRMED") {
-    const booking = await prisma.bookingRequest.findFirst({
-      where,
-      select: { status: true, checkIn: true },
-    });
     if (booking && booking.status === "CONFIRMED" && booking.checkIn <= todayISO()) {
       return { ok: false, error: t.validation.pastBookingLocked };
     }
+  } else if (booking && toMoneyHolder(booking.moneyHolder) === "RIHLA") {
+    // Confirming completes step 1, and on a Rihla-held booking step 1 is the
+    // operator's — see `applyStageAdvance`. No button reaches this, but the
+    // action does not need one.
+    return { ok: false, error: t.validation.rihlaCollects };
   }
 
   return applyRequestStatus(where, status, t);
@@ -488,9 +493,10 @@ export type StageSubmission = {
   inspectionNotes?: string;
   commissionReference?: string;
   /**
-   * Step 6 only: who the card said holds the money. The step records a transfer
-   * for one holder and nothing for the other, so a card opened before the holder
-   * was switched must not be acted on.
+   * Who the card said holds the money. The holder decides who may press a step
+   * and what it records, so a card drawn before a switch must not be acted on.
+   * A tab from before this field existed sends nothing, and reads as "OWNER" —
+   * the only holder those cards were drawn for.
    */
   moneyHolder?: string;
 };
@@ -619,8 +625,20 @@ async function applyStageAdvance(
     return { ok: false, error: t.validation.stageNotCurrent };
   }
 
+  // Stale tab, the other way: the booking has changed hands since it was drawn.
+  const holder = toMoneyHolder(booking.moneyHolder);
+  if ((input.moneyHolder ?? "OWNER") !== holder) {
+    return { ok: false, error: t.validation.stageNotCurrent };
+  }
+
   const step = input.step;
   const today = todayISO();
+
+  // Rihla's own money, so only an operator can say it arrived: the ledger books
+  // both amounts as cash in the platform's account.
+  if (scope === "owner" && holder === "RIHLA" && (step === "DEPOSIT" || step === "BALANCE")) {
+    return { ok: false, error: t.validation.rihlaCollects };
+  }
 
   /* --- step 1: the deposit, which is also the confirmation ---------------- */
   if (step === "DEPOSIT") {
@@ -756,11 +774,6 @@ async function applyStageAdvance(
     metadata.damageDeduction = damageDeduction;
     metadata.securityReturned = held - damageDeduction;
   } else if (step === "COMMISSION") {
-    const holder = toMoneyHolder(booking.moneyHolder);
-    if (input.moneyHolder !== undefined && input.moneyHolder !== holder) {
-      return { ok: false, error: t.validation.stageNotCurrent };
-    }
-
     /**
      * Step 6 has two halves and only the first belongs to the owner: they mark
      * the transfer as sent, and the booking STAYS at this stage until an
