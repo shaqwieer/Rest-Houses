@@ -111,8 +111,8 @@ export default async function AdminRequestsPage({
 
   /**
    * The reading order of the page, and the whole answer to "why is this list
-   * shuffled": unanswered requests first (oldest waiting first), then the
-   * confirmed bookings by how soon the guest arrives, then history.
+   * shuffled": unanswered requests first, then the confirmed bookings — both by
+   * how soon the guest arrives, the date the card shows — then history.
    *
    * No sorting happens here — each query is already in its own order, so the
    * concatenation is the order.

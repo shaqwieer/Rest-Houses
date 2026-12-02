@@ -263,18 +263,24 @@ describe("the queue and the archive are exact complements", () => {
 });
 
 describe("reading order", () => {
-  it("answers the oldest unanswered request first", async () => {
+  it("puts the soonest check-in at the top of the unanswered requests", async () => {
     const listing = await createListing();
-    const old = await booking({
+    const later = await booking({
       listingId: listing.id,
       status: "NEW",
-      checkIn: "2026-12-01",
+      checkIn: "2026-12-04",
       createdAt: new Date("2026-01-01T00:00:00Z"),
     });
-    const recent = await booking({
+    const soonAskedLast = await booking({
       listingId: listing.id,
       status: "NEW",
-      checkIn: "2026-09-01",
+      checkIn: "2026-11-30",
+      createdAt: new Date("2026-06-02T00:00:00Z"),
+    });
+    const soonAskedFirst = await booking({
+      listingId: listing.id,
+      status: "NEW",
+      checkIn: "2026-11-30",
       createdAt: new Date("2026-06-01T00:00:00Z"),
     });
 
@@ -282,9 +288,9 @@ describe("reading order", () => {
       where: bookingFilterWhere("NEW"),
       orderBy: BOOKING_ORDER.pending,
     });
-    // Oldest first, and NOT by check-in date — a request that has waited five
-    // months needs a reply before one that arrived last week.
-    expect(rows.map((r) => r.id)).toEqual([old.id, recent.id]);
+    // By the date on the card, NOT by when the request arrived; two requests
+    // for one day keep the order they were made in.
+    expect(rows.map((r) => r.id)).toEqual([soonAskedFirst.id, soonAskedLast.id, later.id]);
   });
 
   it("puts the soonest check-in at the top of the confirmed queue", async () => {

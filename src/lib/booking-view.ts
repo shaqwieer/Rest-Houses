@@ -122,8 +122,15 @@ export const ARCHIVED_BOOKINGS_WHERE: Prisma.BookingRequestWhereInput = {
  * booking on two pages and hide another entirely.
  */
 export const BOOKING_ORDER = {
-  /** Unanswered requests: the one that has waited longest needs a reply first. */
-  pending: [{ createdAt: "asc" }, { id: "asc" }],
+  /**
+   * Unanswered requests: soonest check-in first, the same key as `active`.
+   *
+   * These were oldest-request-first, but the card shows the stay dates and not
+   * the request date, so the list read as shuffled on a phone. The
+   * operator asked for it to follow the date on the card. Among requests for
+   * the same day, the one that has waited longest comes first.
+   */
+  pending: [{ checkIn: "asc" }, { createdAt: "asc" }, { id: "asc" }],
   /**
    * Confirmed bookings still being worked: soonest check-in first.
    *

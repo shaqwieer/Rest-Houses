@@ -98,9 +98,9 @@ export default async function OwnerBookingsPage({
       : Promise.resolve([]),
   ]);
 
-  // Unanswered first (oldest waiting first), then confirmed by how soon the
-  // guest arrives, then history. Each query is already in its own order, so the
-  // concatenation is the order — nothing is sorted here.
+  // Unanswered first, then confirmed — both by how soon the guest arrives —
+  // then history. Each query is already in its own order, so the concatenation
+  // is the order — nothing is sorted here.
   const ordered = [...pending, ...active, ...history];
 
   const hrefFor = (n: number) => {
