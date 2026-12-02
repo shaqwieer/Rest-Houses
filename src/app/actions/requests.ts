@@ -634,9 +634,13 @@ async function applyStageAdvance(
   const step = input.step;
   const today = todayISO();
 
-  // Rihla's own money, so only an operator can say it arrived: the ledger books
-  // both amounts as cash in the platform's account.
-  if (scope === "owner" && holder === "RIHLA" && (step === "DEPOSIT" || step === "BALANCE")) {
+  // Rihla's own money, so only an operator can say it arrived or went back: the
+  // ledger books these three as cash in and out of the platform's account.
+  if (
+    scope === "owner" &&
+    holder === "RIHLA" &&
+    (step === "DEPOSIT" || step === "BALANCE" || step === "SECURITY")
+  ) {
     return { ok: false, error: t.validation.rihlaCollects };
   }
 

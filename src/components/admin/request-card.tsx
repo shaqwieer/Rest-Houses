@@ -14,8 +14,10 @@ import {
 } from "@/app/actions/requests";
 import { BookingWorkflow, type WorkflowBooking } from "@/components/admin/booking-workflow";
 import type { BankDetails } from "@/components/admin/bank-details";
+import { HolderSwitch } from "@/components/admin/finance/booking-controls";
 import { bookingDisplayStatus } from "@/lib/constants";
 import { arDayMonth, todayISO } from "@/lib/dates";
+import { toMoneyHolder } from "@/lib/finance/model";
 import { arNum, formatReference } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/provider";
 
@@ -213,6 +215,18 @@ export function RequestCard({
           <Icon name="event_available" size={16} />
           {t.admin.datesBooked}
         </p>
+      )}
+
+      {/* Who collects, while it can still be changed: step 1 records money, and
+          `setBookingMoneyHolder` refuses from then on. */}
+      {!readOnly && !isOwner && isNew && request.workflow && !request.workflow.depositConfirmedAt && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <span className="text-muted">{t.finance.colHolder}</span>
+          <HolderSwitch
+            bookingId={request.id}
+            holder={toMoneyHolder(request.workflow.moneyHolder)}
+          />
+        </div>
       )}
 
       {/*

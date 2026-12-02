@@ -455,13 +455,18 @@ function StepPanel({
     <p className="m-0 mt-1 text-[11.5px] leading-relaxed text-muted">{text}</p>
   );
 
-  // Rihla's own money: only an operator can say it arrived, and the server
-  // refuses the owner. So the owner reads who does it instead of a form.
-  if (isOwner && rihlaHolds && (step === "DEPOSIT" || step === "BALANCE")) {
+  // Rihla's own money: only an operator can say it arrived or went back, and the
+  // server refuses the owner. So the owner reads who does it instead of a form.
+  if (isOwner && rihlaHolds && (step === "DEPOSIT" || step === "BALANCE" || step === "SECURITY")) {
+    const byRihla = {
+      DEPOSIT: t.workflow.depositByRihla,
+      BALANCE: t.workflow.balanceByRihla,
+      SECURITY: t.workflow.securityByRihla,
+    };
     return (
       <p className="m-0 mt-1.5 flex items-start gap-1.5 text-[11.5px] leading-relaxed font-semibold text-bronze">
         <Icon name="schedule" size={14} className="mt-0.5 shrink-0" />
-        {step === "DEPOSIT" ? t.workflow.depositByRihla : t.workflow.balanceByRihla}
+        {byRihla[step]}
       </p>
     );
   }

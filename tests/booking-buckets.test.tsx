@@ -419,6 +419,12 @@ describe("the stepper folds", () => {
     expect(render(balance, "owner")).toContain(ar.workflow.balanceByRihla);
     expect(render(balance, "owner")).not.toContain(ar.workflow.balanceAction);
 
+    const security = { stage: "SECURITY", moneyHolder: "RIHLA" };
+    expect(render(security, "owner")).toContain(ar.workflow.securityByRihla);
+    expect(render(security, "owner")).not.toContain(ar.workflow.securityAction);
+    expect(render(security)).toContain(ar.workflow.securityAction);
+    expect(render({ stage: "SECURITY" }, "owner")).toContain(ar.workflow.securityAction);
+
     expect(render(deposit)).toContain(ar.workflow.depositAction);
     expect(render(balance)).toContain(ar.workflow.balanceAction);
     expect(render({ stage: "BALANCE" }, "owner")).toContain(ar.workflow.balanceAction);

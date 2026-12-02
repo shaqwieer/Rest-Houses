@@ -26,7 +26,7 @@ import {
   type EntryDraft,
   type EntryFormContext,
 } from "@/components/admin/finance/entry-dialog";
-import { CommissionEditor, DefaultHolderCard, HolderSwitch } from "@/components/admin/finance/booking-controls";
+import { CommissionEditor, DefaultHolderCard } from "@/components/admin/finance/booking-controls";
 import type { Dictionary } from "@/lib/i18n";
 import type { Locale } from "@/lib/i18n/config";
 
@@ -831,7 +831,11 @@ function Bookings({
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-[12px]">
                 <span className="flex items-center gap-2">
                   <span className="text-muted">{f.colHolder}</span>
-                  <HolderSwitch bookingId={b.id} holder={pos.holder} />
+                  {/* Read-only: everything listed here is confirmed, and the
+                      holder is fixed from step 1. It is chosen on the request. */}
+                  <span className="rounded-full bg-night-900 px-3 py-1 font-bold text-sand-100">
+                    {f.holders[pos.holder]}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1.5 text-muted">
                   <CommissionEditor

@@ -1423,7 +1423,8 @@ model BookingRequest {
   // Who holds this booking's money: "OWNER" or "RIHLA" (MONEY_HOLDERS in
   // src/lib/finance/model.ts). Snapshotted at request time from
   // Listing.moneyHolder, or SiteSettings.bookingMoneyHolder when the listing
-  // has none; the operator can change it per booking on the finance page.
+  // has none; the operator can change it on the request until step 1 is
+  // confirmed (see `setBookingMoneyHolder`).
   //
   // It decides which side of the books the booking lands on. With the owner
   // holding the money, the platform is owed its commission. With Rihla

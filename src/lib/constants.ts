@@ -284,7 +284,7 @@ export function bookingDisplayStatus(status: string, stage?: string | null): str
  *
  *   DEPOSIT    1 — عربون + تأمين received; confirming closes the calendar
  *   BALANCE    2 — the rest of the booking value, due by check-in day
- *                  (1 and 2 are the operator's alone when Rihla holds the money)
+ *                  (1, 2 and 5 are the operator's alone when Rihla holds the money)
  *   CHECKOUT   3 — the guest has left
  *   INSPECTION 4 — the rest house has been checked over
  *   SECURITY   5 — the تأمين goes back, less any damages

@@ -286,8 +286,13 @@ export async function deleteFinanceEntry(id: string): Promise<ActionResult> {
 /* -------------------------------------------------------------------------- */
 
 /**
- * Change who holds one booking's money. The operator's tool for the switch-over
- * period, when some bookings were collected by owners and some by the platform.
+ * Change who holds one booking's money — until step 1 records some of it.
+ *
+ * After that the amounts on the booking belong to whoever really took them, and
+ * the ledger reads them by the holder: switching would book an owner's cash as
+ * the platform's, or make the platform's disappear. `depositConfirmedAt` outlives
+ * a cancellation, as the recorded amounts do, so a booking sent back to the queue
+ * stays locked too.
  */
 export async function setBookingMoneyHolder(bookingId: string, holder: string): Promise<ActionResult> {
   const { t } = await getI18n();
@@ -297,10 +302,19 @@ export async function setBookingMoneyHolder(bookingId: string, holder: string): 
 
   const booking = await prisma.bookingRequest.findUnique({
     where: { id: String(bookingId) },
-    select: { id: true, reference: true, moneyHolder: true },
+    select: {
+      id: true,
+      reference: true,
+      moneyHolder: true,
+      status: true,
+      depositConfirmedAt: true,
+    },
   });
   if (!booking) return { ok: false, error: t.validation.requestNotFound };
   if (booking.moneyHolder === holder) return { ok: true };
+  if (booking.status === "CONFIRMED" || booking.depositConfirmedAt) {
+    return { ok: false, error: t.finance.holderLocked };
+  }
 
   await prisma.$transaction([
     prisma.bookingRequest.update({ where: { id: booking.id }, data: { moneyHolder: holder } }),
@@ -317,7 +331,7 @@ export async function setBookingMoneyHolder(bookingId: string, holder: string): 
   ]);
 
   revalidatePath(PAGE);
-  // Step 6 on both cards reads the holder.
+  // The steps on both cards read the holder.
   revalidatePath("/admin/requests");
   revalidatePath("/owner/bookings");
   return { ok: true, message: t.finance.holderSaved };
