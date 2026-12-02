@@ -1684,6 +1684,12 @@ export const en: Dictionary = {
     commissionConfirmAction: "Confirm the commission arrived",
     commissionConfirmed: "Commission confirmed",
     commissionSentOn: (date: string) => `Owner sent it on ${date}`,
+    commissionKeptTitle: "Platform commission",
+    commissionKeptBody: (percent: string, amount: string) =>
+      `Rihla holds this booking's money, keeps its commission of ${percent} = ${amount} and pays the owner their share. The owner has nothing to transfer at this step.`,
+    commissionKeptAction: "Continue",
+    commissionNotArrivedAction: "No transfer arrived — continue",
+    commissionKeptDone: (amount: string) => `${amount} · held by Rihla`,
 
     reviewTitle: "Invite the guest to review",
     reviewBody: (days: string) =>
@@ -1942,10 +1948,13 @@ export const en: Dictionary = {
     payOwner: "Record payout",
     collectFromOwner: "Record collection",
     holderDefaultTitle: "Who collects the money on new bookings?",
-    holderDefaultHint: "Applies to every new booking from the site. Past bookings don't change, and each booking can be switched on the Bookings tab.",
+    holderDefaultHint: "The general setting: applies to every new booking from the site, except rest houses you chose a recipient for on their edit page. Past bookings don't change, and each booking can be switched on the Bookings tab.",
     holderDefaultOwner: "The owner collects and remits Rihla's commission",
     holderDefaultRihla: "Rihla collects and pays the owner their share",
-    holderRihlaNote: "The owner's booking steps still ask them to remit the commission (step 6). When Rihla holds the money, don't confirm that step — the workflow will be updated at launch.",
+    holderRihlaNote: "On these bookings step 6 does not ask the owner to transfer the commission. Record the owner's payout under Finance → Owners.",
+    listingHolderTitle: "Who collects the money on this rest house's bookings?",
+    listingHolderHint: "Applies to every new booking from the site for this rest house. Past bookings don't change, and each booking can be switched under Finance → Bookings.",
+    listingHolderInherit: (holder: string) => `Follow the general setting (now: ${holder})`,
     sheetSummary: "Summary",
     sheetMovements: "Transactions",
     sheetBookings: "Bookings",

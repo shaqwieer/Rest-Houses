@@ -398,7 +398,8 @@ model SiteSettings {
   depositPaymentsEnabled Boolean @default(false)
 
   // ---------------------------------------------------------------------
-  // Who receives the guest's money on a NEW booking made on the site —
+  // Who receives the guest's money on a NEW booking made on the site, for
+  // every listing that has not chosen its own (`Listing.moneyHolder`) —
   // MONEY_HOLDERS in src/lib/finance/model.ts:
   //
   //   "OWNER" — the owner collects the deposit, balance and security deposit
@@ -873,6 +874,16 @@ model Listing {
   // `resolveListingWhatsapp()` in src/lib/whatsapp.ts.
   ownerName     String? @default("المالك")
   ownerWhatsapp String?
+
+  // ---------------------------------------------------------------------
+  // Who receives the guest's money on this rest house's NEW bookings: "OWNER"
+  // or "RIHLA" (MONEY_HOLDERS in src/lib/finance/model.ts), or null to follow
+  // SiteSettings.bookingMoneyHolder. Resolved by `resolveMoneyHolder` and
+  // snapshotted onto `BookingRequest.moneyHolder` at request time.
+  //
+  // Admin-only, like `ownerWhatsapp`: it decides which side of the platform's
+  // books a booking lands on, so an owner's save never writes it.
+  moneyHolder String?
 
   // ---------------------------------------------------------------------
   // The secret in this listing's public .ics export URL.
@@ -1410,9 +1421,9 @@ model BookingRequest {
 
   // ---------------------------------------------------------------------
   // Who holds this booking's money: "OWNER" or "RIHLA" (MONEY_HOLDERS in
-  // src/lib/finance/model.ts). Snapshotted from
-  // SiteSettings.bookingMoneyHolder at request time; the operator can change
-  // it per booking on the finance page.
+  // src/lib/finance/model.ts). Snapshotted at request time from
+  // Listing.moneyHolder, or SiteSettings.bookingMoneyHolder when the listing
+  // has none; the operator can change it per booking on the finance page.
   //
   // It decides which side of the books the booking lands on. With the owner
   // holding the money, the platform is owed its commission. With Rihla

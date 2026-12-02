@@ -14,6 +14,7 @@ import {
   type BookingStage,
 } from "@/lib/constants";
 import { occupiedDays, todayISO } from "@/lib/dates";
+import { toMoneyHolder } from "@/lib/finance/model";
 import { generateInviteToken, reviewInviteUrl } from "@/lib/reviews";
 import { getSettings } from "@/lib/settings";
 import { recordManualPayment } from "@/lib/payments";
@@ -486,6 +487,12 @@ export type StageSubmission = {
   damageDeduction?: number;
   inspectionNotes?: string;
   commissionReference?: string;
+  /**
+   * Step 6 only: who the card said holds the money. The step records a transfer
+   * for one holder and nothing for the other, so a card opened before the holder
+   * was switched must not be acted on.
+   */
+  moneyHolder?: string;
 };
 
 export type StageResult =
@@ -598,6 +605,8 @@ async function applyStageAdvance(
       securityCollected: true,
       commissionDue: true,
       commissionSentAt: true,
+      commissionReference: true,
+      moneyHolder: true,
       reviewInvitedAt: true,
       listingId: true,
       listing: { select: { slug: true } },
@@ -747,6 +756,11 @@ async function applyStageAdvance(
     metadata.damageDeduction = damageDeduction;
     metadata.securityReturned = held - damageDeduction;
   } else if (step === "COMMISSION") {
+    const holder = toMoneyHolder(booking.moneyHolder);
+    if (input.moneyHolder !== undefined && input.moneyHolder !== holder) {
+      return { ok: false, error: t.validation.stageNotCurrent };
+    }
+
     /**
      * Step 6 has two halves and only the first belongs to the owner: they mark
      * the transfer as sent, and the booking STAYS at this stage until an
@@ -758,23 +772,43 @@ async function applyStageAdvance(
     // "current" while it waits for the operator — and would otherwise accept a
     // second submission that silently reset the sent-on date the operator is
     // about to match a bank statement against.
-    if (booking.commissionSentAt) {
+    //
+    // The one way past it: an operator, on a booking since switched to Rihla.
+    if (booking.commissionSentAt && !(holder === "RIHLA" && scope === "admin")) {
       return { ok: false, error: t.validation.stageNotCurrent };
     }
 
     const reference = trimmedText(input.commissionReference ?? "", 120);
     if (reference === null) return { ok: false, error: t.validation.amountInvalid };
 
-    data.stage = "COMMISSION"; // deliberately not advanced
-    data.commissionSentAt = new Date();
-    data.commissionReference = reference || null;
     metadata.commissionDue = booking.commissionDue;
 
-    if (scope === "admin") {
-      // An operator recording it has already seen the money, so the second half
-      // is redundant — they confirm in the same act.
-      data.commissionConfirmedAt = new Date();
-      data.stage = "REVIEW";
+    if (holder === "RIHLA") {
+      // Rihla already has the money and keeps its commission out of it, so
+      // there is no transfer to record: the step only moves on. Writing
+      // `commissionConfirmedAt` here would book cash that never arrived — the
+      // ledger reads that column as a remittance.
+      metadata.moneyHolder = holder;
+      if (booking.commissionSentAt) {
+        // The operator says a transfer declared before the switch never came.
+        // Cleared, or the "to confirm" tile would count it for good; kept in
+        // the audit line.
+        data.commissionSentAt = null;
+        data.commissionReference = null;
+        metadata.discardedSentAt = booking.commissionSentAt.toISOString();
+        metadata.discardedReference = booking.commissionReference;
+      }
+    } else {
+      data.stage = "COMMISSION"; // deliberately not advanced
+      data.commissionSentAt = new Date();
+      data.commissionReference = reference || null;
+
+      if (scope === "admin") {
+        // An operator recording it has already seen the money, so the second
+        // half is redundant — they confirm in the same act.
+        data.commissionConfirmedAt = new Date();
+        data.stage = "REVIEW";
+      }
     }
   } else if (step === "REVIEW") {
     if (booking.reviewInvitedAt) {

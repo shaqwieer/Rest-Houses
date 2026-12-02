@@ -871,6 +871,42 @@ describe("saveOwnerListing stores the weekend and the policy", () => {
   });
 
   /**
+   * The operator picks who receives a rest house's money. An owner's save must
+   * never write it — it decides which side of the platform's books the booking
+   * lands on — and a form without the control must leave it as it was.
+   */
+  it("lets only an admin choose who receives the money", async () => {
+    const { user, owner } = await createOwner({ email: "holder@test.ae", status: "APPROVED" });
+    const admin = await prisma.user.create({
+      data: { email: "operator-holder@example.ae", passwordHash: "x", role: "ADMIN" },
+    });
+    const listing = await createListing({ ownerId: owner.id });
+    const form = (moneyHolder?: string) =>
+      listingForm({ id: listing.id, name: listing.name, ...(moneyHolder !== undefined ? { moneyHolder } : {}) });
+    const stored = async () =>
+      (await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).moneyHolder;
+    const { saveListing, saveOwnerListing } = await import("@/app/actions/listings");
+
+    sessionUser.current = { id: user.id };
+    expect((await saveOwnerListing(form("RIHLA"))).ok).toBe(true);
+    expect(await stored()).toBeNull();
+
+    sessionUser.current = { id: admin.id };
+    expect((await saveListing(form("RIHLA"))).ok).toBe(true);
+    expect(await stored()).toBe("RIHLA");
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { actorId: admin.id } });
+    expect(String(log.metadata)).toContain('"moneyHolderTo":"RIHLA"');
+
+    expect((await saveListing(form())).ok).toBe(true);
+    expect(await stored()).toBe("RIHLA");
+    expect((await saveListing(form("SOMEONE"))).ok).toBe(false);
+    expect(await stored()).toBe("RIHLA");
+
+    expect((await saveListing(form(""))).ok).toBe(true);
+    expect(await stored()).toBeNull();
+  });
+
+  /**
    * The cancellation list through the form. "NONE" and "" are the pair that
    * must not blur: one is an owner refusing free cancellation, the other is a
    * listing that has not been asked yet and still inherits.

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { getSettings } from "@/lib/settings";
-import { toMoneyHolder } from "@/lib/finance/model";
+import { resolveMoneyHolder } from "@/lib/finance/model";
 import { getSpecialDays, isRangeAvailable, withPublicListingWhere } from "@/lib/listings";
 import {
   dayUseRate,
@@ -184,6 +184,8 @@ export async function createBookingRequest(
       dayUseWeekendPrice: true,
       depositPercent: true,
       securityDeposit: true,
+      // Who receives this rest house's money; null follows the platform.
+      moneyHolder: true,
       // The owner's negotiated commission rate, if they have one. Null both
       // when the owner has no special deal and when the listing is
       // platform-owned; `resolveCommissionPercent` treats both as "use the
@@ -365,10 +367,11 @@ export async function createBookingRequest(
       // shown to the guest, who has already paid it inside the nightly rate.
       commissionPercent: commission.percent,
       commissionDue: commission.due,
-      // Who will collect the guest's money: snapshotted from the platform
-      // setting like the commission rate, so switching it later never changes
-      // who held the money on a booking already taken. See the finance page.
-      moneyHolder: toMoneyHolder(settings.bookingMoneyHolder),
+      // Who will collect the guest's money: the rest house's own setting, or
+      // the platform's when it has none. Snapshotted like the commission rate,
+      // so switching either later never changes who held the money on a booking
+      // already taken. See the finance page.
+      moneyHolder: resolveMoneyHolder(listing.moneyHolder, settings.bookingMoneyHolder),
       status: "NEW",
       // Stays "NONE" until an online deposit gateway is enabled — see
       // src/lib/payments/index.ts.

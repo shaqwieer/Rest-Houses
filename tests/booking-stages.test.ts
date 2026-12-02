@@ -341,6 +341,84 @@ describe("steps 2 to 7", () => {
     expect(afterAdmin.stage).toBe("REVIEW");
   });
 
+  /**
+   * When Rihla holds the money there is nothing for the owner to remit. Either
+   * side may move the step on, and neither leaves a commission record behind —
+   * the ledger reads `commissionConfirmedAt` as cash that arrived.
+   */
+  it.each(["owner", "admin"] as const)(
+    "passes step 6 without recording a transfer when Rihla holds the money (%s)",
+    async (who) => {
+      const { advanceOwnerRequestStage, advanceRequestStage } = await import(
+        "@/app/actions/requests"
+      );
+      const admin = await createAdmin();
+      const { user, owner } = await createOwner({ email: "rihla6@stages.ae" });
+      const listing = await createListing({ ownerId: owner.id });
+      const booking = await createBooking(listing.id, {
+        stage: "COMMISSION",
+        status: "CONFIRMED",
+        moneyHolder: "RIHLA",
+      });
+
+      signInAs(who === "owner" ? user.id : admin.id);
+      const advance = who === "owner" ? advanceOwnerRequestStage : advanceRequestStage;
+
+      // A card drawn before the switch, still asking for a transfer.
+      const stale = await advance(booking.id, { step: "COMMISSION", moneyHolder: "OWNER" });
+      expect(stale.ok).toBe(false);
+
+      const result = await advance(booking.id, {
+        step: "COMMISSION",
+        commissionReference: "TRX-9",
+        moneyHolder: "RIHLA",
+      });
+      expect(result.ok).toBe(true);
+
+      const after = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: booking.id } });
+      expect(after.stage).toBe("REVIEW");
+      expect(after.commissionSentAt).toBeNull();
+      expect(after.commissionConfirmedAt).toBeNull();
+      expect(after.commissionReference).toBeNull();
+    },
+  );
+
+  /** The owner declared a transfer, then the booking was switched to Rihla. */
+  it("lets only an operator settle a transfer declared before the switch", async () => {
+    const { advanceOwnerRequestStage, advanceRequestStage, confirmCommissionTransfer } =
+      await import("@/app/actions/requests");
+    const admin = await createAdmin();
+    const { user, owner } = await createOwner({ email: "switched6@stages.ae" });
+    const listing = await createListing({ ownerId: owner.id });
+    const declared = () =>
+      createBooking(listing.id, {
+        stage: "COMMISSION",
+        status: "CONFIRMED",
+        moneyHolder: "RIHLA",
+        commissionSentAt: new Date(),
+        commissionReference: "TRX-5",
+      });
+    const never = await declared();
+    const arrived = await declared();
+
+    signInAs(user.id);
+    expect((await advanceOwnerRequestStage(never.id, { step: "COMMISSION" })).ok).toBe(false);
+
+    signInAs(admin.id);
+    expect((await advanceRequestStage(never.id, { step: "COMMISSION" })).ok).toBe(true);
+    const cleared = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: never.id } });
+    expect(cleared.stage).toBe("REVIEW");
+    expect(cleared.commissionSentAt).toBeNull();
+    expect(cleared.commissionConfirmedAt).toBeNull();
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { entityId: never.id } });
+    expect(String(log.metadata)).toContain("TRX-5");
+
+    // Money that really arrived is still recorded: the ledger owes it back.
+    expect((await confirmCommissionTransfer(arrived.id)).ok).toBe(true);
+    const kept = await prisma.bookingRequest.findUniqueOrThrow({ where: { id: arrived.id } });
+    expect(kept.commissionConfirmedAt).not.toBeNull();
+  });
+
   it("refuses to confirm a commission the owner never sent", async () => {
     const { confirmCommissionTransfer } = await import("@/app/actions/requests");
     const admin = await createAdmin();

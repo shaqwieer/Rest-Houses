@@ -4,6 +4,7 @@ import { getListingById } from "@/lib/listings";
 import { getSettings } from "@/lib/settings";
 import { parseListingPaymentModes, platformPaymentModes } from "@/lib/payments";
 import { requireAdminPage } from "@/lib/auth";
+import { isMoneyHolder, toMoneyHolder } from "@/lib/finance/model";
 import { listOwnerOptions } from "@/lib/admin-queries";
 import { platformPolicyFor } from "@/lib/policies";
 import { toWeekendMode } from "@/lib/dates";
@@ -33,6 +34,7 @@ export default async function EditListingPage({
       platformDepositPercent={settings.depositPercent}
       platformPaymentModes={platformPaymentModes(settings)}
       platformPolicy={platformPolicyFor(settings, locale)}
+      platformMoneyHolder={toMoneyHolder(settings.bookingMoneyHolder)}
       owners={owners}
       draft={{
         id: listing.id,
@@ -74,6 +76,7 @@ export default async function EditListingPage({
         published: listing.published,
         ownerName: listing.ownerName ?? "",
         ownerWhatsapp: listing.ownerWhatsapp ?? "",
+        moneyHolder: isMoneyHolder(listing.moneyHolder) ? listing.moneyHolder : null,
         ownerId: listing.ownerId,
         images: listing.images.map((img) => ({ id: img.id, url: img.url, alt: img.alt })),
       }}

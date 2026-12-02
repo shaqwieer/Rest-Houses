@@ -317,6 +317,9 @@ export async function setBookingMoneyHolder(bookingId: string, holder: string): 
   ]);
 
   revalidatePath(PAGE);
+  // Step 6 on both cards reads the holder.
+  revalidatePath("/admin/requests");
+  revalidatePath("/owner/bookings");
   return { ok: true, message: t.finance.holderSaved };
 }
 

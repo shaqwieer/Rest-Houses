@@ -101,6 +101,42 @@ describe("createBookingRequest", () => {
     expect(booking!.depositDue).toBe(630); // 30% of 2100
   });
 
+  /**
+   * Who receives the money is the rest house's own choice, and the platform's
+   * only when it has none — in BOTH directions, or a listing set to the owner
+   * would follow the platform the day it switches to Rihla. Snapshotted, so a
+   * later switch leaves the booking alone.
+   */
+  it("takes the money holder from the rest house, else the platform", async () => {
+    const { createBookingRequest } = await import("@/app/actions/booking");
+    const own = await createListing({ name: "own" });
+    const plain = await createListing({ name: "plain" });
+    const holderFor = async (listingId: string, phone: string) => {
+      const result = await createBookingRequest(
+        bookingForm(listingId, { ...futureStay(2), customerPhone: phone }),
+      );
+      if (!result.ok) throw new Error(result.error);
+      const row = await prisma.bookingRequest.findUniqueOrThrow({
+        where: { reference: result.reference },
+      });
+      return row.moneyHolder;
+    };
+
+    await prisma.listing.update({ where: { id: own.id }, data: { moneyHolder: "RIHLA" } });
+    expect(await holderFor(own.id, "+971502148891")).toBe("RIHLA");
+    expect(await holderFor(plain.id, "+971502148892")).toBe("OWNER");
+
+    await prisma.siteSettings.updateMany({ data: { bookingMoneyHolder: "RIHLA" } });
+    await prisma.listing.update({ where: { id: own.id }, data: { moneyHolder: "OWNER" } });
+    expect(await holderFor(own.id, "+971502148893")).toBe("OWNER");
+    expect(await holderFor(plain.id, "+971502148894")).toBe("RIHLA");
+
+    const first = await prisma.bookingRequest.findFirstOrThrow({
+      where: { customerPhone: { contains: "502148891" } },
+    });
+    expect(first.moneyHolder).toBe("RIHLA");
+  });
+
   it("honours a 0% deposit rather than substituting the default", async () => {
     const listing = await createListing({ pricePerNight: 1000, depositPercent: 0 });
     const stay = futureStay(2);

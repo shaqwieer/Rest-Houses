@@ -287,7 +287,9 @@ export function bookingDisplayStatus(status: string, stage?: string | null): str
  *   CHECKOUT   3 — the guest has left
  *   INSPECTION 4 — the rest house has been checked over
  *   SECURITY   5 — the تأمين goes back, less any damages
- *   COMMISSION 6 — the owner remits the platform's cut; an operator confirms it
+ *   COMMISSION 6 — the owner remits the platform's cut; an operator confirms it.
+ *                  When Rihla holds the money there is nothing to remit, and
+ *                  the step only moves on
  *   REVIEW     7 — the guest gets a time-limited link to review the stay
  *   DONE         — nothing left to do
  * -------------------------------------------------------------------------- */

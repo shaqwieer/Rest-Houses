@@ -24,6 +24,7 @@ import { normalizeDigits } from "@/lib/format";
 import { isValidPhone, normalizePhone } from "@/lib/phone";
 import { stayHourWrite } from "@/lib/clock";
 import { CANCEL_POLICIES } from "@/lib/policies";
+import { isMoneyHolder, type MoneyHolder } from "@/lib/finance/model";
 import { stayHourField } from "@/lib/validation";
 import { getSettings } from "@/lib/settings";
 import { PAYMENT_MODES_FIELD, serializeListingPaymentModes } from "@/lib/payments";
@@ -735,6 +736,18 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
   }
 
   const id = String(formData.get("id") ?? "").trim() || null;
+
+  // Who receives this rest house's money. "" = follow the platform's setting.
+  // Written only when the form carries it, and only on this admin path: it
+  // decides which side of the books new bookings land on (see `ownerWhatsapp`
+  // in `listingColumns` for the same rule).
+  let moneyHolder: MoneyHolder | null | undefined;
+  if (formData.has("moneyHolder")) {
+    const raw = String(formData.get("moneyHolder"));
+    if (raw !== "" && !isMoneyHolder(raw)) return { ok: false, error: t.validation.checkFields };
+    moneyHolder = raw === "" ? null : raw;
+  }
+
   const parsed = readListingForm(formData, t, await legacyStayTextFor(id));
 
   if (!parsed.success) {
@@ -782,7 +795,7 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
     if (id) {
       const existing = await prisma.listing.findUnique({
         where: { id },
-        select: { slug: true, name: true, published: true },
+        select: { slug: true, name: true, published: true, moneyHolder: true },
       });
       if (!existing) return { ok: false, error: t.validation.listingNotFound };
 
@@ -797,6 +810,7 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
         ...common,
         slug,
         ...(ownerId !== undefined ? { ownerId } : {}),
+        ...(moneyHolder !== undefined ? { moneyHolder } : {}),
       });
 
       await prisma.auditLog.create({
@@ -813,6 +827,13 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
             publishedFrom: existing.published,
             publishedTo: data.published,
             depositPercent: data.depositPercent,
+            // Only on a change, so the line stays readable on ordinary saves.
+            ...(existing.moneyHolder !== updated.moneyHolder
+              ? {
+                  moneyHolderFrom: existing.moneyHolder ?? "DEFAULT",
+                  moneyHolderTo: updated.moneyHolder ?? "DEFAULT",
+                }
+              : {}),
           },
         }),
       });
@@ -826,7 +847,12 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
 
     const slug = uniqueSlug(data.name, await getTakenSlugs());
     const created = await prisma.listing.create({
-      data: { ...common, slug, ...(ownerId !== undefined ? { ownerId } : {}) },
+      data: {
+        ...common,
+        slug,
+        ...(ownerId !== undefined ? { ownerId } : {}),
+        ...(moneyHolder !== undefined ? { moneyHolder } : {}),
+      },
     });
     await copyPublicHolidaysTo(created.id);
 
@@ -837,7 +863,10 @@ export async function saveListing(formData: FormData): Promise<ActionResult> {
         entityType: "Listing",
         entityId: created.id,
         summary: created.name,
-        metadata: { ownerId: ownerId ?? null },
+        metadata: {
+          ownerId: ownerId ?? null,
+          ...(moneyHolder ? { moneyHolderTo: moneyHolder } : {}),
+        },
       }),
     });
 

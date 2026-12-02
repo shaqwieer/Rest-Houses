@@ -31,6 +31,11 @@ export function toMoneyHolder(v: unknown): MoneyHolder {
   return isMoneyHolder(v) ? v : "OWNER";
 }
 
+/** A new booking's holder: the rest house's own choice, else the platform's. */
+export function resolveMoneyHolder(listing: string | null | undefined, platform: unknown): MoneyHolder {
+  return isMoneyHolder(listing) ? listing : toMoneyHolder(platform);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Accounts                                                                   */
 /* -------------------------------------------------------------------------- */

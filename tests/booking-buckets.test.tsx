@@ -346,6 +346,7 @@ const workflowBooking = (over: Partial<WorkflowBooking> = {}): WorkflowBooking =
   securityDeposit: 500,
   commissionDue: 50,
   commissionPercent: 5,
+  moneyHolder: "OWNER",
   depositCollected: 500,
   securityCollected: 500,
   balanceCollected: null,
@@ -404,6 +405,26 @@ describe("the stepper folds", () => {
     expect(nextActionTitle("NEW", "DEPOSIT", ar)).toBe(ar.workflow.depositAction);
     expect(nextActionTitle("CONFIRMED", "BALANCE", ar)).toBe(ar.workflow.balanceTitle);
     expect(nextActionTitle("CONFIRMED", "COMMISSION", ar)).toBe(ar.workflow.commissionTitle);
+    expect(nextActionTitle("CONFIRMED", "COMMISSION", ar, "RIHLA")).toBe(
+      ar.workflow.commissionKeptTitle,
+    );
+  });
+
+  it("asks for no commission transfer when Rihla holds the money", () => {
+    const owner = render({ stage: "COMMISSION" });
+    expect(owner).toContain(ar.workflow.commissionAction);
+
+    const rihla = render({ stage: "COMMISSION", moneyHolder: "RIHLA" });
+    expect(rihla).toContain(ar.workflow.commissionKeptTitle);
+    expect(rihla).toContain(ar.workflow.commissionKeptAction);
+    for (const ask of [
+      ar.workflow.commissionTitle,
+      ar.workflow.commissionAction,
+      ar.workflow.commissionRef,
+      ar.workflow.bankDetailsMissing,
+    ]) {
+      expect(rihla).not.toContain(ask);
+    }
   });
 
   it("keeps the steps in the DOM when folded, so a half-typed amount survives", () => {

@@ -1870,6 +1870,12 @@ export const ar = {
     commissionConfirmAction: "تأكيد استلام العمولة",
     commissionConfirmed: "تم تأكيد استلام العمولة",
     commissionSentOn: (date: string) => `أرسلها المالك في ${date}`,
+    commissionKeptTitle: "عمولة المنصة",
+    commissionKeptBody: (percent: string, amount: string) =>
+      `أموال هذا الحجز لدى رحلة، وتحتفظ منها بعمولتها ${percent} = ${amount} وتحوّل للمالك مستحقاته. لا يوجد مبلغ يحوّله المالك في هذه الخطوة.`,
+    commissionKeptAction: "متابعة",
+    commissionNotArrivedAction: "لم تصل حوالة — متابعة",
+    commissionKeptDone: (amount: string) => `${amount} · لدى رحلة`,
 
     reviewTitle: "دعوة الضيف للتقييم",
     reviewBody: (days: string) =>
@@ -2126,10 +2132,13 @@ export const ar = {
     payOwner: "تسجيل تحويل",
     collectFromOwner: "تسجيل تحصيل",
     holderDefaultTitle: "من يستلم أموال الحجوزات الجديدة؟",
-    holderDefaultHint: "يُطبَّق على كل حجز جديد من الموقع. الحجوزات السابقة لا تتغيّر، ويمكن تغيير كل حجز على حدة من تبويب الحجوزات.",
+    holderDefaultHint: "الإعداد العام: يُطبَّق على كل حجز جديد من الموقع، إلا الاستراحات التي اخترت لها مستلمًا من صفحة تعديل الاستراحة. الحجوزات السابقة لا تتغيّر، ويمكن تغيير كل حجز على حدة من تبويب الحجوزات.",
     holderDefaultOwner: "المالك يستلم، ويحوّل عمولة رحلة",
     holderDefaultRihla: "رحلة تستلم، وتحوّل للمالك مستحقاته",
-    holderRihlaNote: "خطوات الحجز عند المالك ما زالت تطلب منه تحويل العمولة (الخطوة ٦). عند استلام رحلة للأموال لا تؤكّد تلك الخطوة — سيُعدَّل سير العمل عند الإطلاق.",
+    holderRihlaNote: "في هذه الحجوزات لا تطلب الخطوة ٦ من المالك تحويل العمولة. سجّل تحويل مستحقات المالك من «الإدارة المالية» ← «الملاك».",
+    listingHolderTitle: "من يستلم أموال حجوزات هذه الاستراحة؟",
+    listingHolderHint: "يُطبَّق على كل حجز جديد من الموقع لهذه الاستراحة. الحجوزات السابقة لا تتغيّر، ويمكن تغيير كل حجز على حدة من «الإدارة المالية» ← «الحجوزات».",
+    listingHolderInherit: (holder: string) => `حسب الإعداد العام (حاليًا: ${holder})`,
     sheetSummary: "الملخص",
     sheetMovements: "الحركات",
     sheetBookings: "الحجوزات",

@@ -46,6 +46,7 @@ export function toWorkflowBooking(row: BookingWithWorkflow): WorkflowBooking {
     securityDeposit: row.securityDeposit,
     commissionDue: row.commissionDue,
     commissionPercent: row.commissionPercent,
+    moneyHolder: row.moneyHolder,
 
     depositCollected: row.depositCollected,
     securityCollected: row.securityCollected,

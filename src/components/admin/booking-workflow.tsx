@@ -23,6 +23,7 @@ import {
   type BookingStage,
 } from "@/lib/constants";
 import { arDayMonth, formatInstant } from "@/lib/dates";
+import { toMoneyHolder } from "@/lib/finance/model";
 import { arNum } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/provider";
 import { paymentLinkMessage, reviewInviteMessage, whatsappLink } from "@/lib/whatsapp";
@@ -80,6 +81,8 @@ export type WorkflowBooking = {
   securityDeposit: number;
   commissionDue: number;
   commissionPercent: number;
+  /** Who holds the money — decides what step 6 asks for. */
+  moneyHolder: string;
 
   depositCollected: number | null;
   securityCollected: number | null;
@@ -277,7 +280,7 @@ export function BookingWorkflow({
             indented past the icon so the two read as one block. */}
         {!open && stage !== "DONE" && (
           <span className="ps-[25px] text-[11.5px] text-muted">
-            {t.workflow.nextStep(nextActionTitle(booking.status, stage, t))}
+            {t.workflow.nextStep(nextActionTitle(booking.status, stage, t, booking.moneyHolder))}
           </span>
         )}
       </button>
@@ -335,7 +338,7 @@ export function BookingWorkflow({
                     )}
                   >
                     <span>
-                      {arNum(index + 1, locale)}. {stepTitle(step, t)}
+                      {arNum(index + 1, locale)}. {stepTitle(step, t, booking.moneyHolder)}
                     </span>
                   </div>
 
@@ -588,11 +591,25 @@ function StepPanel({
     // While the first is done and the second is not, both sides see the same
     // waiting line rather than an action neither of them should press.
     const sent = Boolean(booking.commissionSentAt);
+    // Rihla already has the money and keeps its commission out of it: nothing
+    // to transfer, so no bank details and no reference, only a way on. `sent`
+    // beside it means the owner declared a transfer before the booking was
+    // switched, and only an operator can say whether that money arrived.
+    const holder = toMoneyHolder(booking.moneyHolder);
+    const rihlaHolds = holder === "RIHLA";
+    const continueWithout = (
+      <StepButton
+        pending={pending}
+        onClick={() => onSubmit({ step, moneyHolder: holder })}
+        label={sent ? t.workflow.commissionNotArrivedAction : t.workflow.commissionKeptAction}
+        icon="check"
+      />
+    );
 
     return (
       <div className="mt-1.5">
         {body(
-          t.workflow.commissionBody(
+          (rihlaHolds ? t.workflow.commissionKeptBody : t.workflow.commissionBody)(
             percent(booking.commissionPercent),
             money(booking.commissionDue),
           ),
@@ -631,7 +648,10 @@ function StepPanel({
                 icon="verified"
               />
             )}
+            {!isOwner && rihlaHolds && continueWithout}
           </>
+        ) : rihlaHolds ? (
+          continueWithout
         ) : (
           <>
             {/* Where the money goes. Rendered only on the half of this step
@@ -660,7 +680,7 @@ function StepPanel({
             />
             <StepButton
               pending={pending}
-              onClick={() => onSubmit({ step, commissionReference: reference })}
+              onClick={() => onSubmit({ step, commissionReference: reference, moneyHolder: holder })}
               label={t.workflow.commissionAction}
               icon="send"
             />
@@ -950,18 +970,28 @@ type T = ReturnType<typeof useLocale>["t"];
  * closes the calendar. Exported so the rule can be tested without a click:
  * a NEW request renders unfolded, so this line is only reachable by hand.
  */
-export function nextActionTitle(status: string, stage: BookingStage, t: T): string {
-  return status === "NEW" ? t.workflow.depositAction : stepTitle(stage, t);
+export function nextActionTitle(
+  status: string,
+  stage: BookingStage,
+  t: T,
+  moneyHolder?: string,
+): string {
+  return status === "NEW" ? t.workflow.depositAction : stepTitle(stage, t, moneyHolder);
 }
 
-function stepTitle(step: BookingStage, t: T): string {
+function stepTitle(step: BookingStage, t: T, moneyHolder?: string): string {
   const titles: Record<string, string> = {
     DEPOSIT: t.workflow.depositTitle,
     BALANCE: t.workflow.balanceTitle,
     CHECKOUT: t.workflow.checkoutTitle,
     INSPECTION: t.workflow.inspectionTitle,
     SECURITY: t.workflow.securityTitle,
-    COMMISSION: t.workflow.commissionTitle,
+    // Nothing to transfer when Rihla holds the money, and the title is visible
+    // from day one.
+    COMMISSION:
+      toMoneyHolder(moneyHolder) === "RIHLA"
+        ? t.workflow.commissionKeptTitle
+        : t.workflow.commissionTitle,
     REVIEW: t.workflow.reviewTitle,
   };
   return titles[step] ?? step;
@@ -1003,6 +1033,10 @@ function doneSummary(
         : returned;
     }
     case "COMMISSION":
+      // Passed without a transfer, because Rihla already had the money.
+      if (toMoneyHolder(b.moneyHolder) === "RIHLA" && !b.commissionConfirmedAt) {
+        return t.workflow.commissionKeptDone(money(b.commissionDue));
+      }
       return `${money(b.commissionDue)} · ${formatInstant(b.commissionConfirmedAt, locale)}`;
     case "REVIEW":
       return b.reviewStatus === "APPROVED"

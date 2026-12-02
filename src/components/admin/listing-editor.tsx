@@ -25,6 +25,7 @@ import { PAYMENT_MODES_FIELD } from "@/lib/constants";
 import { stayHourOptions } from "@/lib/clock";
 
 import { CANCEL_POLICIES } from "@/lib/policies";
+import { resolveMoneyHolder, type MoneyHolder } from "@/lib/finance/model";
 import type { Locale } from "@/lib/i18n/config";
 import type { WeekendMode } from "@/lib/dates";
 
@@ -127,6 +128,8 @@ export type ListingDraft = {
   published: boolean;
   ownerName: string;
   ownerWhatsapp: string;
+  /** Admin only. null = follow the platform's setting. */
+  moneyHolder?: MoneyHolder | null;
   ownerId: string | null;
   images: { id: string; url: string; alt: string }[];
 };
@@ -140,6 +143,7 @@ export function ListingEditor({
   platformDepositPercent,
   platformPaymentModes,
   platformPolicy,
+  platformMoneyHolder = "OWNER",
   owners = [],
   ownerWhatsapp,
   bookingNumberSetByAdmin = false,
@@ -165,6 +169,8 @@ export function ListingEditor({
    * for them to guess it.
    */
   platformPolicy: { checkInTime: string; checkOutTime: string; freeCancelHours: number };
+  /** Admin only: what "follow the general setting" currently resolves to. */
+  platformMoneyHolder?: MoneyHolder;
   /** Admin only: the owners a listing can be assigned to. */
   owners?: OwnerOption[];
   /** Owner only: the number this listing's booking requests go to, shown read-only. */
@@ -185,6 +191,9 @@ export function ListingEditor({
   // that owner's number as its placeholder: an empty field means "theirs".
   const [ownerChoice, setOwnerChoice] = useState(draft.ownerId ?? "");
   const chosenOwner = owners.find((o) => o.id === ownerChoice);
+  // "" = follow the platform's setting. State, because the note under the
+  // choice depends on what it resolves to.
+  const [moneyHolder, setMoneyHolder] = useState<MoneyHolder | "">(draft.moneyHolder ?? "");
   /** The photo whose delete button was tapped once and is awaiting a confirm. */
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -1116,6 +1125,54 @@ export function ListingEditor({
                   placeholder={chosenOwner?.whatsapp || "+971 50 123 4567"}
                 />
               </Field>
+            </div>
+
+            <div className="h-px bg-line" />
+
+            {/* ---- who receives the money ---- */}
+            <div>
+              <div className={sectionLabel}>{t.finance.listingHolderTitle}</div>
+              <p className="m-0 mb-3 text-[12px] leading-relaxed text-muted">
+                {t.finance.listingHolderHint}
+              </p>
+              <div
+                role="radiogroup"
+                aria-label={t.finance.listingHolderTitle}
+                className="flex flex-col gap-2"
+              >
+                {(
+                  [
+                    ["", t.finance.listingHolderInherit(t.finance.holders[platformMoneyHolder])],
+                    ["OWNER", t.finance.holderDefaultOwner],
+                    ["RIHLA", t.finance.holderDefaultRihla],
+                  ] as [MoneyHolder | "", string][]
+                ).map(([value, text]) => (
+                  <label
+                    key={value}
+                    className={`flex cursor-pointer items-center gap-3 rounded-[13px] border px-3.5 py-3 text-[13.5px] font-bold transition ${
+                      moneyHolder === value
+                        ? "border-gold-600 bg-gold-100 text-bronze"
+                        : "border-line bg-sand-50 text-ink hover:border-gold-500"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="moneyHolder"
+                      value={value}
+                      checked={moneyHolder === value}
+                      onChange={() => setMoneyHolder(value)}
+                      className="size-4.5 shrink-0 accent-[var(--gold-600)]"
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+              {resolveMoneyHolder(moneyHolder, platformMoneyHolder) === "RIHLA" && (
+                <p className="m-0 mt-3 flex items-start gap-2 rounded-xl bg-gold-100/60 px-3 py-2.5 text-[12px] leading-relaxed text-ink">
+                  <Icon name="info" size={16} className="mt-0.5 shrink-0 text-bronze" />
+                  {t.finance.holderRihlaNote}
+                </p>
+              )}
             </div>
           </>
         )}

@@ -2,6 +2,7 @@ import { ListingEditor } from "@/components/admin/listing-editor";
 import { getSettings } from "@/lib/settings";
 import { platformPaymentModes } from "@/lib/payments";
 import { requireAdminPage } from "@/lib/auth";
+import { toMoneyHolder } from "@/lib/finance/model";
 import { listOwnerOptions } from "@/lib/admin-queries";
 import { platformPolicyFor } from "@/lib/policies";
 import { DEFAULT_WEEKEND_MODE } from "@/lib/dates";
@@ -25,6 +26,7 @@ export default async function NewListingPage() {
       platformDepositPercent={settings.depositPercent}
       platformPaymentModes={platformPaymentModes(settings)}
       platformPolicy={platformPolicyFor(settings, locale)}
+      platformMoneyHolder={toMoneyHolder(settings.bookingMoneyHolder)}
       owners={owners}
       draft={{
         id: null,
@@ -79,6 +81,7 @@ export default async function NewListingPage() {
         published: true,
         ownerName: "",
         ownerWhatsapp: "",
+        moneyHolder: null,
         ownerId: null,
         images: [],
       }}
