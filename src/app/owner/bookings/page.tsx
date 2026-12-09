@@ -199,6 +199,8 @@ export default async function OwnerBookingsPage({
                 depositPercent: r.depositPercent,
                 notes: r.notes,
                 status: r.status,
+                // Marks a booking recorded from outside the platform.
+                source: r.source,
                 workflow: toWorkflowBooking(r),
                 // The reply link targets the *customer's* number, with an
                 // opening message referencing their request already typed.

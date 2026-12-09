@@ -794,6 +794,7 @@ export const en: Dictionary = {
     revenueAllTile: "All bookings",
 
     datesBooked: "Dates are held in the calendar",
+    externalBooking: "Outside booking",
     messageCustomer: "Message the customer on WhatsApp",
     cancelBookingFreeDates: "Cancel booking and free the dates",
     returnToQueue: "Return to the queue",

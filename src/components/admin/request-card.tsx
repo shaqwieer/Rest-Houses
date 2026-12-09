@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/ui/icon";
-import { StatusBadge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -15,7 +15,12 @@ import {
 import { BookingWorkflow, type WorkflowBooking } from "@/components/admin/booking-workflow";
 import type { BankDetails } from "@/components/admin/bank-details";
 import { HolderSwitch } from "@/components/admin/finance/booking-controls";
-import { bookingDisplayStatus } from "@/lib/constants";
+import {
+  bookingDisplayStatus,
+  CALENDAR_PLATFORM_NAMES,
+  isCalendarPlatform,
+  toBookingSource,
+} from "@/lib/constants";
 import { arDayMonth, todayISO } from "@/lib/dates";
 import { toMoneyHolder } from "@/lib/finance/model";
 import { arNum, formatReference } from "@/lib/format";
@@ -41,6 +46,11 @@ export type RequestCardData = {
   depositPercent: number;
   notes: string | null;
   status: string;
+  /**
+   * `BookingRequest.source`: "RIHLA" for a request made on the site, anything
+   * else for a booking recorded from outside it (`recordBooking`).
+   */
+  source: string;
   /** Pre-built wa.me link with the owner's reply pre-typed. */
   whatsappHref: string;
   /**
@@ -123,6 +133,14 @@ export function RequestCard({
   // holds the calendar, so cancelling it is still the action on offer.
   const badgeStatus = bookingDisplayStatus(request.status, request.workflow?.stage);
 
+  // «حجز خارجي»: recorded by hand from WhatsApp, a call or another site, not
+  // requested here. Both lists mix the two, and they need different handling.
+  // The platform is named when there is one: "Airbnb" reads the same in both
+  // languages, and "OTHER" and "DIRECT" have none.
+  const source = toBookingSource(request.source);
+  const isExternal = source !== "RIHLA";
+  const platformName = isCalendarPlatform(source) ? CALENDAR_PLATFORM_NAMES[source] : "";
+
   // Mirrors the server-side rule in `setOwnerRequestStatus` — the guard that
   // matters is there; this one only stops the owner pressing a button that was
   // always going to be refused.
@@ -159,7 +177,22 @@ export function RequestCard({
             </Link>
           </div>
         </div>
-        <StatusBadge status={badgeStatus} />
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <StatusBadge status={badgeStatus} />
+          {isExternal && (
+            <Badge tone="sand" className="border border-sand-300">
+              {t.admin.externalBooking}
+              {/* The badge is a flex row, so the dot sits between the two
+                  in either direction. */}
+              {platformName && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span dir="ltr">{platformName}</span>
+                </>
+              )}
+            </Badge>
+          )}
+        </div>
       </div>
 
       {/* facts */}

@@ -926,6 +926,10 @@ export const ar = {
 
     // request card
     datesBooked: "التواريخ محجوزة في التقويم",
+    // The mark on a request card for a booking recorded from outside the
+    // platform (`source` other than RIHLA), the same words as the overview's
+    // «+N حجز خارجي» line.
+    externalBooking: "حجز خارجي",
     messageCustomer: "مراسلة العميل على الواتساب",
     cancelBookingFreeDates: "إلغاء الحجز وتحرير التواريخ",
     returnToQueue: "إعادة إلى الانتظار",
