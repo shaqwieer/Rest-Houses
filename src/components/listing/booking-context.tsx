@@ -12,6 +12,7 @@ import {
   type SpecialDays,
 } from "@/lib/pricing";
 import { track } from "@/lib/tracking-events";
+import { breaksWeekendMinimum } from "@/lib/weekend-minimum";
 import type { ISODate, WeekendMode } from "@/lib/dates";
 
 /**
@@ -80,6 +81,11 @@ type BookingContextValue = {
    */
   weekendMode: WeekendMode;
   /**
+   * «الويكند ليلتين على الأقل» — `Listing.weekendMinTwoNights`. The calendar
+   * reads it so it never offers a stay the server would refuse for it.
+   */
+  weekendMinTwoNights: boolean;
+  /**
    * The occasion nights this listing charges its holiday rate for, so the
    * calendar can mark them and the preview can price them.
    *
@@ -114,6 +120,7 @@ export function BookingProvider({
   pricePerNight,
   weekendPrice,
   weekendMode,
+  weekendMinTwoNights,
   holidayPrice,
   multiNightPrice,
   multiNightWeekendPrice,
@@ -134,6 +141,7 @@ export function BookingProvider({
   pricePerNight: number;
   weekendPrice: number;
   weekendMode: WeekendMode;
+  weekendMinTwoNights: boolean;
   holidayPrice: number;
   multiNightPrice: number;
   multiNightWeekendPrice: number;
@@ -227,13 +235,23 @@ export function BookingProvider({
     [isDayUse, slug, listingName],
   );
 
+  // The calendar never builds a stay the weekend rule refuses, and the page
+  // only carries one in when it passes. This is the backstop behind both: a
+  // refused stay gets no quote and no button to the booking form, which would
+  // only refuse it again.
+  const refusedByWeekendRule =
+    !isDayUse &&
+    Boolean(range.checkIn && range.checkOut) &&
+    breaksWeekendMinimum(range.checkIn!, range.checkOut!, { weekendMinTwoNights, weekendMode });
+
   const ready = isDayUse
     ? Boolean(range.checkIn)
-    : Boolean(range.checkIn && range.checkOut);
+    : Boolean(range.checkIn && range.checkOut) && !refusedByWeekendRule;
 
   const currentQuote = useMemo(() => {
     if (!range.checkIn) return null;
     if (!isDayUse && !range.checkOut) return null;
+    if (refusedByWeekendRule) return null;
 
     return quote({
       checkIn: range.checkIn,
@@ -266,6 +284,7 @@ export function BookingProvider({
     dayUseWeekendPrice,
     serviceFeePercent,
     depositPercent,
+    refusedByWeekendRule,
   ]);
 
   // The nights of the selected stay at what the quote charged for them. A cell
@@ -330,6 +349,7 @@ export function BookingProvider({
       bookingQuery,
       ready,
       weekendMode,
+      weekendMinTwoNights,
       specialDays: specialDayMap,
       multiNightOffer: offer,
       priceFor,
@@ -348,6 +368,7 @@ export function BookingProvider({
       ready,
       capacity,
       weekendMode,
+      weekendMinTwoNights,
       specialDayMap,
       offer,
       priceFor,

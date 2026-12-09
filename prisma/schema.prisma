@@ -683,10 +683,10 @@ model Listing {
   // Which days `weekendPrice` applies to. "short" | "long" — see the block
   // comment above `isWeekend` in src/lib/dates.ts for the full reasoning.
   //
-  //   "short" — Saturday + Sunday.            The UAE weekend.
-  //   "long"  — Friday + Saturday + Sunday.   Sharjah's four-day working week
-  //             means Friday is a day off there, and a Sharjah rest house is
-  //             full on Friday night while a Dubai one is not.
+  //   "short" — the Friday and Saturday nights. The default.
+  //   "long"  — the Friday, Saturday and Sunday nights, for a rest house that
+  //             fills on Sunday night too (Sharjah's four-day working week).
+  // A night is named by the day it begins on, so "Friday" is check-in Friday.
   //
   // A per-listing column and not a platform setting: an operator serving both
   // emirates needs both answers at once, and it is a commercial term of the
@@ -698,6 +698,27 @@ model Listing {
   // `toWeekendMode()`, which falls back to "short" rather than pricing a stay
   // with an undefined day set.
   weekendMode String @default("short")
+
+  // ---------------------------------------------------------------------
+  // «الويكند ليلتين على الأقل»: the owner does not sell a weekend night on
+  // its own. Owners asked for it because a lone Friday or Saturday night leaves
+  // its neighbour hard to sell.
+  //
+  // When on, a guest's overnight stay must not:
+  //   • be a single night that is a weekend night (per `weekendMode` above)
+  //   • end on the Friday night, leaving Saturday behind ("if he picks Friday
+  //     he must take Saturday with it")
+  // The rule is `breaksWeekendMinimum` in src/lib/weekend-minimum.ts. The
+  // calendar, the booking page and `createBookingRequest` all ask it, and the
+  // server action is the authority.
+  //
+  // It governs guests only. A booking the owner records by hand
+  // (`recordBooking`) is their own decision and is never refused by it, and a
+  // day booking has no night to count.
+  //
+  // false is the default and the backfill: every live listing keeps taking
+  // single weekend nights until its owner switches this on.
+  weekendMinTwoNights Boolean @default(false)
 
   // ---------------------------------------------------------------------
   // Day-use (حجز بدون مبيت) — the guest arrives and leaves the same day.

@@ -321,6 +321,10 @@ export const en: Dictionary = {
     weekendHigher: "Weekend — higher rate",
     yourSelection: "Your selection",
     pickCheckOutNow: "Check-in chosen — now pick your check-out date.",
+    weekendMinNote:
+      "Weekends here are two nights at least: a single weekend night can't be booked, and Friday night comes with Saturday night.",
+    weekendMinDay: "Weekend stays are two nights at least",
+    weekendMinShort: "Min 2",
     loadingMap: "Loading the map…",
     viewDetailsArrow: "View details →",
     sameSpot: (n, count) =>
@@ -839,6 +843,9 @@ export const en: Dictionary = {
     weekendModeCardTitle: "Weekend & this rest house's policy",
     weekendModeCardHint:
       "Every rest house has its own weekend and its own policy. Choose the long weekend — the weekend rate then covers three nights instead of two.",
+    weekendMinTwoNightsToggle: "Weekend stays of two nights at least",
+    weekendMinTwoNightsHint:
+      "Guests can't book a single weekend night, and a Friday night must come with the Saturday night.",
     listingCheckInLabel: "Check-in time",
     listingCheckOutLabel: "Check-out time",
     listingCheckTimeHint: "Leave blank to use the platform's time",
@@ -1490,6 +1497,8 @@ export const en: Dictionary = {
     overCapacity: (n) => `This rest house holds a maximum of ${n} guests`,
     overCapacityShort: "More than the available capacity",
     datesTaken: "Those dates are no longer available — please pick others from the calendar",
+    weekendMinTwoNights:
+      "This rest house doesn't rent a single weekend night — book two nights at least, with Saturday night alongside Friday night. Please pick other dates from the calendar",
     listingUnavailable: "This rest house isn't available",
     listingNotFound: "Rest house not found",
     requestNotFound: "Request not found",

@@ -184,6 +184,8 @@ export async function createListing(
     holidayPrice?: number;
     /** "short" (Sat+Sun, the default) or "long" (Fri+Sat+Sun, Sharjah's). */
     weekendMode?: "short" | "long";
+    /** «الويكند ليلتين على الأقل». false (the default), like every live row. */
+    weekendMinTwoNights?: boolean;
     /** null (the default) inherits the platform's window; 0 means none at all. */
     freeCancelHours?: number | null;
     /** One of CANCEL_POLICIES, or "" (the default) to inherit. */
@@ -222,6 +224,7 @@ export async function createListing(
       // The UAE weekend unless a fixture asks for Sharjah's, matching the
       // column default every existing row carries.
       weekendMode: opts.weekendMode ?? "short",
+      weekendMinTwoNights: opts.weekendMinTwoNights ?? false,
       // null, not 0 — 0 would make every fixture a listing that refuses free
       // cancellation, which is the exact confusion the column exists to avoid.
       freeCancelHours: opts.freeCancelHours ?? null,

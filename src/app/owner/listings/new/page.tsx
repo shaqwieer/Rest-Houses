@@ -48,6 +48,8 @@ export default async function NewOwnerListingPage() {
         // Sharjah rest house is full on Friday night. It is a `<select>` the
         // owner can change on the same screen — a default, not a decision.
         weekendMode: owner.city === "sharjah" ? "long" : "short",
+        // Off: single weekend nights stay bookable until the owner decides not.
+        weekendMinTwoNights: false,
         // Blank inherits the platform's times and cancellation window, which is
         // exactly the page a new listing has today. An owner who wants their
         // own hours types them here.

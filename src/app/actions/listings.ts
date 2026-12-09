@@ -120,6 +120,8 @@ function listingSchema(t: Dictionary) {
      * src/lib/dates.ts, which does the same thing on the read side.
      */
     weekendMode: z.enum(WEEKEND_MODES).catch(DEFAULT_WEEKEND_MODE),
+    // «الويكند ليلتين على الأقل». A checkbox, read as `=== "on"` below.
+    weekendMinTwoNights: z.coerce.boolean().default(false),
     /**
      * The rest house's own arrival, departure and free-cancellation policy.
      *
@@ -374,6 +376,7 @@ function readListingForm(
     multiNightPrice: formData.get("multiNightPrice") ?? 0,
     multiNightWeekendPrice: formData.get("multiNightWeekendPrice") ?? 0,
     weekendMode: formData.get("weekendMode") ?? DEFAULT_WEEKEND_MODE,
+    weekendMinTwoNights: formData.get("weekendMinTwoNights") === "on",
     checkInHour: formData.get("checkInHour"),
     checkOutHour: formData.get("checkOutHour"),
     checkInTime: legacy.checkInTime,
@@ -620,6 +623,10 @@ function listingColumns(
     // `weekendMode` from the row), so nothing the browser posts is trusted for
     // money either way.
     weekendMode: data.weekendMode,
+    // Whether a guest may book a weekend night on its own. A commercial term
+    // the owner sets, like the weekend itself. `createBookingRequest` re-reads
+    // it from the row, so the browser is not trusted with it.
+    weekendMinTwoNights: data.weekendMinTwoNights,
     checkInHour: checkIn.hour,
     checkInTime: checkIn.arabic,
     checkInTimeEn: checkIn.english,

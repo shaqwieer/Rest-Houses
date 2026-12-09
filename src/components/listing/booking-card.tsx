@@ -64,6 +64,7 @@ export function CalendarSection({
     dayUseAvailable,
     dayUseWeekdaysOnly,
     weekendMode,
+    weekendMinTwoNights,
     specialDays,
     multiNightOffer,
     priceFor,
@@ -113,6 +114,16 @@ export function CalendarSection({
             <span className="font-bold">{t.listing.multiNightOfferTitle}:</span>{" "}
             {multiNightOfferText(multiNightOffer, t, locale)}
           </span>
+        </p>
+      )}
+
+      {/* «الويكند ليلتين على الأقل», stated before anything is picked. The
+          calendar mutes the days the rule leaves unbookable, and without this
+          a free Friday that cannot be tapped reads as a broken calendar. */}
+      {weekendMinTwoNights && !isDayUse && (
+        <p className="m-0 mb-3 flex items-start gap-2 rounded-xl bg-sand-100 px-3.5 py-2.5 text-[12.5px] font-semibold leading-relaxed text-ink">
+          <Icon name="info" size={17} className="mt-0.5 shrink-0 text-bronze" />
+          {t.listing.weekendMinNote}
         </p>
       )}
 
@@ -179,6 +190,7 @@ export function CalendarSection({
         months={2}
         singleDay={isDayUse}
         weekendMode={weekendMode}
+        weekendMinTwoNights={weekendMinTwoNights}
         specialDays={specialDays}
         priceFor={priceFor}
       />

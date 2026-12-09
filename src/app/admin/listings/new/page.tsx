@@ -46,6 +46,8 @@ export default async function NewListingPage() {
         // "long" on the same screen — unlike the owner form there is no emirate
         // chosen yet to infer it from.
         weekendMode: DEFAULT_WEEKEND_MODE,
+        // Off: single weekend nights stay bookable until someone decides not.
+        weekendMinTwoNights: false,
         // Blank / null = inherit the platform's stay policy, which is the page
         // every listing shows today. Same reasoning as `depositPercent` below:
         // an unset field tracks the platform if the operator changes it later,

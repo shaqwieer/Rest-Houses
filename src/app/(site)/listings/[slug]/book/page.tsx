@@ -19,6 +19,7 @@ import { cityLabel } from "@/lib/constants";
 import { arNum, arRating } from "@/lib/format";
 import { arDayMonth, isISODate, todayISO, toWeekendMode } from "@/lib/dates";
 import { resolveCancelPolicy } from "@/lib/policies";
+import { breaksWeekendMinimum } from "@/lib/weekend-minimum";
 import { getI18n } from "@/lib/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -98,7 +99,16 @@ export default async function BookPage({
    * both again inside `createBookingRequest`.
    */
   const detailPath = `/listings/${encodeURIComponent(listing.slug)}`;
-  const rangeOk = dayUse ? from === to : from! < to!;
+  // A stay the rest house's weekend rule refuses («الويكند ليلتين على الأقل»)
+  // is sent back the same way. The calendar there says why and never offers
+  // one, so only a hand-edited or stale link lands here with it.
+  const rangeOk = dayUse
+    ? from === to
+    : from! < to! &&
+      !breaksWeekendMinimum(from!, to!, {
+        weekendMinTwoNights: listing.weekendMinTwoNights,
+        weekendMode: toWeekendMode(listing.weekendMode),
+      });
   if (!isISODate(from) || !isISODate(to) || !rangeOk || from! < todayISO()) {
     // No flag here: a bad or expired range means a stale link or a deep link,
     // and there is nothing to tell the visitor beyond "pick your dates", which

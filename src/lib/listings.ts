@@ -17,7 +17,8 @@ import { resolveDayUseCheckOut } from "./policies";
 import type { ISODate } from "./dates";
 import type { ListingFilters } from "./search";
 import type { SpecialDayInfo } from "./pricing";
-import { nightsInRange, occupiedDays, todayISO } from "./dates";
+import { nightsInRange, occupiedDays, todayISO, toWeekendMode } from "./dates";
+import { breaksWeekendMinimum } from "./weekend-minimum";
 
 /**
  * Listing queries — the read side of the public site.
@@ -338,6 +339,17 @@ export async function findListings(filters: ListingFilters = {}): Promise<Listin
       const busy = new Set(clashes.map((c) => c.listingId));
       views = views.filter((v) => !busy.has(v.id));
     }
+
+    // Free is not enough when the rest house would refuse the stay itself: a
+    // one-night Friday search must not list a rest house whose weekend is two
+    // nights at least. Its page would open with nothing bookable selected.
+    views = views.filter(
+      (v) =>
+        !breaksWeekendMinimum(availableFrom, availableTo, {
+          weekendMinTwoNights: v.weekendMinTwoNights,
+          weekendMode: toWeekendMode(v.weekendMode),
+        }),
+    );
   }
 
   return views;

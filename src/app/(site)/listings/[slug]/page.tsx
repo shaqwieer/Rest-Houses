@@ -23,6 +23,7 @@ import { arNum, arRating, arTimeAgo } from "@/lib/format";
 import { resolveDepositPercent } from "@/lib/pricing";
 import { resolveListingPolicy } from "@/lib/policies";
 import { isISODate, nightsBetween, nightsInRange, todayISO, toWeekendMode } from "@/lib/dates";
+import { breaksWeekendMinimum } from "@/lib/weekend-minimum";
 import { resolveListingWhatsapp, whatsappLink } from "@/lib/whatsapp";
 import { getI18n } from "@/lib/i18n/server";
 import { ogLocale } from "@/lib/i18n/config";
@@ -203,7 +204,8 @@ export default async function ListingDetailPage({
    * The stay searched for on the results page, if it still holds.
    *
    * Pre-selected only when every night is open *now* and the range is one the
-   * booking form would accept (future, at most 60 nights). Anything less and
+   * booking form would accept (future, at most 60 nights, and allowed by the
+   * rest house's weekend rule). Anything less and
    * the calendar opens empty rather than showing a selection the next step
    * would refuse. `unavailable=1` wins outright: those are the dates that were
    * just taken.
@@ -217,7 +219,11 @@ export default async function ListingDetailPage({
     carriedFrom < carriedTo &&
     carriedFrom >= todayISO() &&
     nightsBetween(carriedFrom, carriedTo) <= 60 &&
-    nightsInRange(carriedFrom, carriedTo).every((night) => !unavailable.has(night))
+    nightsInRange(carriedFrom, carriedTo).every((night) => !unavailable.has(night)) &&
+    !breaksWeekendMinimum(carriedFrom, carriedTo, {
+      weekendMinTwoNights: listing.weekendMinTwoNights,
+      weekendMode,
+    })
       ? { checkIn: carriedFrom, checkOut: carriedTo }
       : undefined;
   const carriedGuests = Number(typeof sp.guests === "string" ? sp.guests : "");
@@ -298,6 +304,9 @@ export default async function ListingDetailPage({
       // the calendar shades with it, so the preview in the sidebar matches the
       // total the server recomputes on submit.
       weekendMode={weekendMode}
+      // «الويكند ليلتين على الأقل». The calendar never offers a stay this
+      // refuses, and `createBookingRequest` refuses it again on submit.
+      weekendMinTwoNights={listing.weekendMinTwoNights}
       // The occasion rate and the nights it lands on. Marked days with a rate
       // of 0 change nothing, which is what every listing that never set one
       // resolves to.

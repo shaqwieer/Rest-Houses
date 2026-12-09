@@ -69,8 +69,10 @@ export type ListingDraft = {
   /** The rates for a stay of two nights or more — weekday, weekend. 0 = not offered. */
   multiNightPrice: number;
   multiNightWeekendPrice: number;
-  /** Which days `weekendPrice` covers — "short" (Sat+Sun) or "long" (+Friday). */
+  /** Which days `weekendPrice` covers — "short" (Fri+Sat) or "long" (+Sunday). */
   weekendMode: WeekendMode;
+  /** «الويكند ليلتين على الأقل» — no single weekend night for guests. */
+  weekendMinTwoNights: boolean;
   /**
    * This rest house's own stay policy.
    *
@@ -670,6 +672,18 @@ export function ListingEditor({
               <option value="long">{t.admin.weekendModeLong}</option>
             </Select>
           </Field>
+
+          {/* Beside the weekend it depends on: which nights count as the
+              weekend is the menu just above. */}
+          <div className="mt-3">
+            <ToggleRow
+              name="weekendMinTwoNights"
+              defaultChecked={draft.weekendMinTwoNights}
+              icon="weekend"
+              label={t.admin.weekendMinTwoNightsToggle}
+              hint={t.admin.weekendMinTwoNightsHint}
+            />
+          </div>
 
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Field label={t.admin.listingCheckInLabel} error={errors.checkInHour}>
@@ -1296,7 +1310,7 @@ function ToggleRow({
 }: {
   name: string;
   defaultChecked: boolean;
-  icon: "public" | "verified" | "star";
+  icon: "public" | "verified" | "star" | "weekend";
   label: string;
   hint: string;
 }) {

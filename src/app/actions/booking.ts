@@ -17,6 +17,7 @@ import { nextReference } from "@/lib/booking-reference";
 import { arNum } from "@/lib/format";
 import { getI18n } from "@/lib/i18n/server";
 import { guardSubmission } from "@/lib/security";
+import { breaksWeekendMinimum } from "@/lib/weekend-minimum";
 import { optionalEmailField, phoneField } from "@/lib/validation";
 import type { Dictionary } from "@/lib/i18n";
 
@@ -180,6 +181,9 @@ export async function createBookingRequest(
       // price behind that preview.
       multiNightPrice: true,
       multiNightWeekendPrice: true,
+      // «الويكند ليلتين على الأقل». The calendar never offers a refused stay,
+      // but a stale tab, an edited link or a crafted POST can still send one.
+      weekendMinTwoNights: true,
       dayUsePrice: true,
       dayUseWeekendPrice: true,
       depositPercent: true,
@@ -219,6 +223,18 @@ export async function createBookingRequest(
 
   if (data.dayUse && dayUseRate({ ...listing, weekendMode }, data.checkIn) <= 0) {
     return { ok: false, error: t.validation.dayUseUnavailable };
+  }
+
+  // The owner does not sell a weekend night on its own. Overnight stays only:
+  // a day booking has no night to count. See src/lib/weekend-minimum.ts.
+  if (
+    !data.dayUse &&
+    breaksWeekendMinimum(data.checkIn, data.checkOut, {
+      weekendMinTwoNights: listing.weekendMinTwoNights,
+      weekendMode,
+    })
+  ) {
+    return { ok: false, error: t.validation.weekendMinTwoNights };
   }
 
   if (data.guests > listing.capacity) {

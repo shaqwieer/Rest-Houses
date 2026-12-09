@@ -418,6 +418,13 @@ export const ar = {
     weekendHigher: "نهاية الأسبوع — سعر مرتفع",
     yourSelection: "اختيارك",
     pickCheckOutNow: "اخترت تاريخ الوصول — اختر الآن تاريخ المغادرة.",
+    // «الويكند ليلتين على الأقل» — a rest house that does not sell a weekend
+    // night on its own. The note above the calendar, then the muted day's
+    // tooltip and the word printed in it.
+    weekendMinNote:
+      "نهاية الأسبوع في هذه الاستراحة ليلتان على الأقل: لا تُحجز ليلة واحدة، وليلة الجمعة تُحجز مع ليلة السبت.",
+    weekendMinDay: "نهاية الأسبوع ليلتان على الأقل",
+    weekendMinShort: "ليلتان",
     loadingMap: "جارٍ تحميل الخريطة…",
     viewDetailsArrow: "عرض التفاصيل ←",
     /* The whole phrase per form, not a number plus a noun: Arabic carries "two"
@@ -979,6 +986,9 @@ export const ar = {
     weekendModeCardTitle: "نهاية الأسبوع وسياسة الاستراحة",
     weekendModeCardHint:
       "لكل استراحة عطلتها وسياستها. اختر «ويكند طويل» — عندها يُطبَّق سعر نهاية الأسبوع على ثلاث ليالٍ بدل ليلتين.",
+    weekendMinTwoNightsToggle: "نهاية الأسبوع ليلتان على الأقل",
+    weekendMinTwoNightsHint:
+      "لا يستطيع الضيف حجز ليلة واحدة في نهاية الأسبوع، ومن يحجز ليلة الجمعة يحجز معها ليلة السبت.",
     // ---- سياسة الدخول والخروج والإلغاء، خاصة بكل استراحة
     listingCheckInLabel: "وقت الدخول",
     listingCheckOutLabel: "وقت الخروج",
@@ -1659,6 +1669,8 @@ export const ar = {
     overCapacity: (n: string) => `تتسع هذه الاستراحة لـ ${n} ضيفًا كحد أقصى`,
     overCapacityShort: "أكبر من السعة المتاحة",
     datesTaken: "لم تبقَ هذه التواريخ متاحة — الرجاء اختيار تواريخ أخرى من التقويم",
+    weekendMinTwoNights:
+      "هذه الاستراحة لا تؤجّر ليلة واحدة في نهاية الأسبوع — الحجز ليلتان على الأقل، وليلة الجمعة مع ليلة السبت. الرجاء اختيار تواريخ أخرى من التقويم",
     listingUnavailable: "الاستراحة غير متوفرة",
     listingNotFound: "الاستراحة غير موجودة",
     requestNotFound: "الطلب غير موجود",

@@ -64,6 +64,7 @@ export default async function EditOwnerListingPage({
         multiNightPrice: listing.multiNightPrice,
         multiNightWeekendPrice: listing.multiNightWeekendPrice,
         weekendMode: toWeekendMode(listing.weekendMode),
+        weekendMinTwoNights: listing.weekendMinTwoNights,
         checkInHour: listing.checkInHour,
         checkOutHour: listing.checkOutHour,
         checkInTime: listing.checkInTime,

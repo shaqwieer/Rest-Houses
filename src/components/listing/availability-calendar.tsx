@@ -7,6 +7,7 @@ import { useLocale } from "@/lib/i18n/provider";
 import { arNum } from "@/lib/format";
 import { dayNames, dayNamesShort } from "@/lib/constants";
 import type { SpecialDays } from "@/lib/pricing";
+import { breaksWeekendMinimum, type WeekendMinimumRule } from "@/lib/weekend-minimum";
 import {
   addDays,
   arMonthLabel,
@@ -33,9 +34,16 @@ import {
  *   • a range containing any unavailable night is rejected (you can't book
  *     around a booked night)
  *   • an unavailable day can still END a stay — see `canCheckOutOn`
+ *   • on a listing with «الويكند ليلتين على الأقل» switched on, a stay the
+ *     server would refuse for it is never offered (src/lib/weekend-minimum.ts)
  */
 
 export type DateRange = { checkIn: ISODate | null; checkOut: ISODate | null };
+
+/** Every night of the stay is free. The check-out day is not one of them. */
+function nightsFree(checkIn: ISODate, checkOut: ISODate, unavailable: ReadonlySet<ISODate>) {
+  return !nightsInRange(checkIn, checkOut).some((d) => unavailable.has(d));
+}
 
 /**
  * Can a stay that began on `checkIn` end on `iso`?
@@ -47,13 +55,46 @@ export type DateRange = { checkIn: ISODate | null; checkOut: ISODate | null };
  * staying the 13th and leaving on the morning of the 14th. The server has
  * always agreed (`isRangeAvailable` walks the same nights). It was only the
  * calendar that disabled the 14th's cell, so the guest could never click it.
+ *
+ * With a weekend rule, the stay must also be one that rule allows: a Friday
+ * check-in cannot end on Saturday, free or not.
  */
 export function canCheckOutOn(
   checkIn: ISODate,
   iso: ISODate,
   unavailable: ReadonlySet<ISODate>,
+  rule?: WeekendMinimumRule,
 ): boolean {
-  return iso > checkIn && !nightsInRange(checkIn, iso).some((d) => unavailable.has(d));
+  return (
+    iso > checkIn &&
+    nightsFree(checkIn, iso, unavailable) &&
+    !(rule && breaksWeekendMinimum(checkIn, iso, rule))
+  );
+}
+
+/**
+ * Can a stay begin on `iso` at all?
+ *
+ * Without a weekend rule, any free day can: one night is always a stay. With
+ * one, a free Friday whose Saturday is taken cannot, because the only stay it
+ * could start is the single night the owner refuses. Letting the guest pick it
+ * would leave them looking for a check-out that does not exist.
+ *
+ * The search looks a week ahead, which is longer than any stay the rule needs
+ * to find an allowed check-out (two nights). It stops at the first taken night
+ * on its own, since no stay can sleep through one.
+ */
+export function canStartStayOn(
+  iso: ISODate,
+  unavailable: ReadonlySet<ISODate>,
+  rule?: WeekendMinimumRule,
+): boolean {
+  if (unavailable.has(iso)) return false;
+  if (!rule?.weekendMinTwoNights) return true;
+  for (let n = 1; n <= 7; n++) {
+    if (canCheckOutOn(iso, addDays(iso, n), unavailable, rule)) return true;
+  }
+  return false;
 }
 
 /**
@@ -70,24 +111,33 @@ export function canCheckOutOn(
  *   • no selection yet, or a complete range → start over from this day
  *   • a tap at or before the check-in restarts rather than inverting the range
  *   • a range that would span an unavailable night restarts from this day
+ *   • a range the weekend rule refuses, with every night free, is ignored.
+ *     The guest meant that tap as the check-out. Restarting from it would turn
+ *     a Friday check-in plus a Saturday tap into a Saturday check-in.
+ *   • a restart never lands on a day no allowed stay can begin on
+ *     (`canStartStayOn`)
  */
 export function nextRange(
   value: DateRange,
   iso: ISODate,
   unavailable: ReadonlySet<ISODate>,
+  rule?: WeekendMinimumRule,
 ): DateRange | null {
   const { checkIn, checkOut } = value;
 
   if (unavailable.has(iso)) {
-    return checkIn && canCheckOutOn(checkIn, iso, unavailable)
+    return checkIn && canCheckOutOn(checkIn, iso, unavailable, rule)
       ? { checkIn, checkOut: iso }
       : null;
   }
 
-  if (!checkIn || checkOut) return { checkIn: iso, checkOut: null };
-  if (iso <= checkIn) return { checkIn: iso, checkOut: null };
-  if (!canCheckOutOn(checkIn, iso, unavailable)) return { checkIn: iso, checkOut: null };
-  return { checkIn, checkOut: iso };
+  const restart = canStartStayOn(iso, unavailable, rule) ? { checkIn: iso, checkOut: null } : null;
+
+  if (!checkIn || checkOut) return restart;
+  if (iso <= checkIn) return restart;
+  if (canCheckOutOn(checkIn, iso, unavailable, rule)) return { checkIn, checkOut: iso };
+  if (nightsFree(checkIn, iso, unavailable)) return null; // too short for the weekend rule
+  return restart;
 }
 
 export function AvailabilityCalendar({
@@ -128,6 +178,11 @@ export function AvailabilityCalendar({
    * Omitted, the cells show the day number alone.
    */
   priceFor,
+  /**
+   * «الويكند ليلتين على الأقل» — `Listing.weekendMinTwoNights`. Overnight mode
+   * only: a day booking has no night for the rule to count.
+   */
+  weekendMinTwoNights = false,
 }: {
   unavailableDates: ISODate[];
   value: DateRange;
@@ -137,9 +192,14 @@ export function AvailabilityCalendar({
   weekendMode?: WeekendMode;
   specialDays?: SpecialDays;
   priceFor?: (iso: ISODate) => number;
+  weekendMinTwoNights?: boolean;
 }) {
   const today = todayISO();
   const unavailable = useMemo(() => new Set(unavailableDates), [unavailableDates]);
+  const rule = useMemo<WeekendMinimumRule | undefined>(
+    () => (weekendMinTwoNights ? { weekendMinTwoNights, weekendMode } : undefined),
+    [weekendMinTwoNights, weekendMode],
+  );
 
   const { t, locale } = useLocale();
   const [view, setView] = useState(() => {
@@ -168,7 +228,7 @@ export function AvailabilityCalendar({
       return;
     }
 
-    const next = nextRange(value, iso, unavailable);
+    const next = nextRange(value, iso, unavailable, rule);
     if (next) onChange(next);
   }
 
@@ -278,9 +338,22 @@ export function AvailabilityCalendar({
                   cell.isUnavailable &&
                   value.checkIn !== null &&
                   (value.checkOut === null || value.checkOut === cell.iso) &&
-                  canCheckOutOn(value.checkIn, cell.iso, unavailable);
+                  canCheckOutOn(value.checkIn, cell.iso, unavailable, rule);
                 const isBusy = cell.isUnavailable && !checkOutOnly;
-                const disabled = cell.isPast || isBusy || notOffered;
+                // A free day the weekend rule leaves nothing to do with: it is
+                // neither an allowed check-out for the stay being picked nor the
+                // start of any allowed stay. Asked through `nextRange`, so the
+                // cell is disabled exactly when a tap would be ignored. The
+                // chosen ends keep their selected look whatever the answer.
+                const weekendLocked =
+                  rule !== undefined &&
+                  !singleDay &&
+                  !cell.isPast &&
+                  !cell.isUnavailable &&
+                  !isStart &&
+                  !isEnd &&
+                  nextRange(value, cell.iso, unavailable, rule) === null;
+                const disabled = cell.isPast || isBusy || notOffered || weekendLocked;
 
                 return (
                   <button
@@ -295,23 +368,25 @@ export function AvailabilityCalendar({
                       ? ` — ${t.listing.dayBooked}`
                       : ""
                 }${notOffered ? ` — ${t.listing.dayUseNotOffered}` : ""}${
-                  isSpecial ? ` — ${occasion || t.listing.occasionNight}` : ""
-                }`}
+                  weekendLocked ? ` — ${t.listing.weekendMinDay}` : ""
+                }${isSpecial ? ` — ${occasion || t.listing.occasionNight}` : ""}`}
                     title={
                       notOffered
                         ? t.listing.dayUseNotOffered
-                        : checkOutOnly
-                          ? t.listing.checkOutOnly
-                          : isSpecial
-                            ? occasion || t.listing.occasionNight
-                            : undefined
+                        : weekendLocked
+                          ? t.listing.weekendMinDay
+                          : checkOutOnly
+                            ? t.listing.checkOutOnly
+                            : isSpecial
+                              ? occasion || t.listing.occasionNight
+                              : undefined
                     }
                     aria-pressed={isStart || isEnd}
                     className={clsx(
                       "relative flex h-12.5 flex-col items-center justify-center rounded-xl border text-[14px] font-bold leading-none transition",
                       // Muted like a past day, not struck through in red: the
                       // day is free, it just is not sold this way.
-                      (cell.isPast || notOffered) &&
+                      (cell.isPast || notOffered || weekendLocked) &&
                         "cursor-not-allowed border-transparent bg-transparent text-off",
                       !cell.isPast &&
                         isBusy &&
@@ -338,9 +413,16 @@ export function AvailabilityCalendar({
                     {/* The night's price where the Hijri day used to be. Not
                         on a past or booked day: neither can be picked, and a
                         price there reads as an offer. */}
-                    {price > 0 && (
+                    {price > 0 && !weekendLocked && (
                       <span className="mt-1 whitespace-nowrap text-[9.5px] font-semibold tracking-tight opacity-70">
                         {arNum(price, locale)}
+                      </span>
+                    )}
+                    {/* The night is free, so a muted cell with no word on it
+                        would read as booked. Name the rule instead. */}
+                    {weekendLocked && (
+                      <span className="mt-1 whitespace-nowrap text-[9.5px] font-semibold tracking-tight opacity-70">
+                        {t.listing.weekendMinShort}
                       </span>
                     )}
                     {/* No price on a check-out-only day — its night is not for
